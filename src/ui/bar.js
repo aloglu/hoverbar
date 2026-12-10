@@ -132,6 +132,10 @@ export function createHoverbarUI(options) {
     return mode === "overlay" && /^https?:$/.test(window.location.protocol);
   }
 
+  function opensFoldersOnHover() {
+    return (state?.settings?.folderOpenMode || "hover") !== "click";
+  }
+
   function setLayerPosition(element, viewportLeft, viewportTop) {
     const shellRect = shell.getBoundingClientRect();
     element.style.left = `${(viewportLeft - shellRect.left) / layoutScale}px`;
@@ -160,6 +164,13 @@ export function createHoverbarUI(options) {
     renderPopups();
   }
 
+  function blurFocusedFolder() {
+    const active = root.activeElement;
+    if (active instanceof HTMLElement && active.classList.contains("hoverbar-folder")) {
+      active.blur();
+    }
+  }
+
   function closeMenus() {
     if (mode === "overlay" && alwaysVisible) {
       return;
@@ -169,17 +180,23 @@ export function createHoverbarUI(options) {
     closeTimer = null;
 
     if (openMenuPath.length === 0) {
+      blurFocusedFolder();
       return;
     }
 
     openMenuPath = [];
+    blurFocusedFolder();
     syncOpenMenuState();
   }
 
   function toggleMenu(pathKey, parentPath = null) {
     cancelClose();
     if (openMenuPath.includes(pathKey)) {
-      setOpenMenuPath(parentPath ? buildPathChain(parentPath) : []);
+      const nextPath = parentPath ? buildPathChain(parentPath) : [];
+      if (nextPath.length === 0) {
+        blurFocusedFolder();
+      }
+      setOpenMenuPath(nextPath);
     } else {
       setOpenMenuPath(buildPathChain(pathKey));
     }
@@ -196,7 +213,7 @@ export function createHoverbarUI(options) {
   }
 
   function scheduleClose() {
-    if ((mode === "overlay" && alwaysVisible) || dragDrop.isDragging()) {
+    if ((mode === "overlay" && alwaysVisible) || dragDrop.isDragging() || !opensFoldersOnHover()) {
       return;
     }
 
@@ -362,7 +379,11 @@ export function createHoverbarUI(options) {
     button.title = item.title;
     button.append(buildIcon(item, state), buildLabel(item.title));
     anchorMap.set(pathKey, button);
-    button.addEventListener("mouseenter", () => setMenu(pathKey));
+    button.addEventListener("mouseenter", () => {
+      if (opensFoldersOnHover()) {
+        setMenu(pathKey);
+      }
+    });
     button.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -401,7 +422,11 @@ export function createHoverbarUI(options) {
         button.title = child.title;
         button.append(buildIcon(child, state), buildLabel(child.title, true));
         anchorMap.set(pathKey, button);
-        button.addEventListener("mouseenter", () => setMenu(pathKey));
+        button.addEventListener("mouseenter", () => {
+          if (opensFoldersOnHover()) {
+            setMenu(pathKey);
+          }
+        });
         button.addEventListener("click", (event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -655,6 +680,10 @@ export function createHoverbarUI(options) {
 
     cancelClose();
     onKeepAlive?.();
+
+    if (!opensFoldersOnHover()) {
+      return;
+    }
 
     const folderButton = target.closest(".hoverbar-folder[data-path-key]");
     if (folderButton) {

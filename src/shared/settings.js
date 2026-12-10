@@ -9,6 +9,7 @@ export const SYNC_SETTINGS_DEFAULTS = {
   iconSizePreset: "default",
   resizeFolderMenuIcons: true,
   bookmarkOpenBehavior: "current-tab",
+  folderOpenMode: "hover",
   barPosition: "top",
   spacingPreset: "default",
   themeMode: "auto",
@@ -32,6 +33,10 @@ export function normalizeIconSizePreset(value) {
 
 export function normalizeBookmarkOpenBehavior(value) {
   return ["current-tab", "new-tab"].includes(value) ? value : "current-tab";
+}
+
+export function normalizeFolderOpenMode(value) {
+  return ["hover", "click"].includes(value) ? value : "hover";
 }
 
 export function normalizeBarPosition(value) {
@@ -80,6 +85,7 @@ export function normalizeSettings(raw = {}) {
     iconSizePreset: normalizeIconSizePreset(raw.iconSizePreset),
     resizeFolderMenuIcons: raw.resizeFolderMenuIcons !== false,
     bookmarkOpenBehavior: normalizeBookmarkOpenBehavior(raw.bookmarkOpenBehavior),
+    folderOpenMode: normalizeFolderOpenMode(raw.folderOpenMode),
     barPosition: normalizeBarPosition(raw.barPosition),
     spacingPreset: normalizeSpacingPreset(raw.spacingPreset),
     themeMode: normalizeThemeMode(raw.themeMode),

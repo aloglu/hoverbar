@@ -42,6 +42,7 @@ const controls = {
   iconSizePreset: document.getElementById("icon-size-preset"),
   resizeFolderMenuIcons: document.getElementById("resize-folder-menu-icons"),
   bookmarkOpenBehavior: document.getElementById("bookmark-open-behavior"),
+  folderOpenMode: document.getElementById("folder-open-mode"),
   barPosition: document.getElementById("bar-position"),
   spacingPreset: document.getElementById("spacing-preset"),
   hoverDelayMs: document.getElementById("hover-delay-ms"),
@@ -99,6 +100,7 @@ for (const el of [
   controls.iconSizePreset,
   controls.resizeFolderMenuIcons,
   controls.bookmarkOpenBehavior,
+  controls.folderOpenMode,
   controls.barPosition,
   controls.spacingPreset,
   controls.hoverDelayMs,
@@ -231,6 +233,7 @@ function applySettingsToControls(settings) {
   controls.iconSizePreset.value = settings.iconSizePreset;
   controls.resizeFolderMenuIcons.checked = settings.resizeFolderMenuIcons;
   controls.bookmarkOpenBehavior.value = settings.bookmarkOpenBehavior;
+  controls.folderOpenMode.value = settings.folderOpenMode;
   controls.barPosition.value = settings.barPosition;
   controls.spacingPreset.value = settings.spacingPreset;
   controls.hoverDelayMs.value = String(settings.hoverDelayMs);
@@ -278,6 +281,7 @@ async function save() {
     iconSizePreset: controls.iconSizePreset.value,
     resizeFolderMenuIcons: controls.resizeFolderMenuIcons.checked,
     bookmarkOpenBehavior: controls.bookmarkOpenBehavior.value,
+    folderOpenMode: controls.folderOpenMode.value,
     barPosition: controls.barPosition.value,
     spacingPreset: controls.spacingPreset.value,
     hoverDelayMs: Number(controls.hoverDelayMs.value),

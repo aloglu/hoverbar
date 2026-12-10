@@ -75,6 +75,8 @@ test("settings normalization clamps numeric values and defaults invalid enums", 
   assert.equal(s.hoverDelayMs, 0);
   assert.equal(s.triggerSizePx, 32);
   assert.equal(s.themeMode, "auto");
+  assert.equal(s.folderOpenMode, "hover");
+  assert.equal(normalizeSettings({ folderOpenMode: "click" }).folderOpenMode, "click");
   assert.equal(s.folderColor, "");
   assert.equal(hasSettingsChange({ faviconCache: {} }), false);
   assert.equal(hasSettingsChange({ hoverDelayMs: { newValue: 200 } }), true);
