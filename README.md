@@ -9,7 +9,7 @@ I used to handle this with a custom [`userChrome.css`](https://github.com/aloglu
 Download the latest release from [GitHub Releases](https://github.com/aloglu/hoverbar/releases/latest):
 
 - **Firefox:** [hoverbar.xpi](https://github.com/aloglu/hoverbar/releases/latest/download/hoverbar.xpi)
-- **Chrome (Chromium-based):** [hoverbar.crx](https://github.com/aloglu/hoverbar/releases/latest/download/hoverbar.crx)
+- **Chrome (Chromium-based):** [hoverbar.crx](https://github.com/aloglu/hoverbar/releases/latest/download/hoverbar.crx) — download the file, open `chrome://extensions`, enable **Developer mode**, and drag `hoverbar.crx` onto the page.
 
 > [!WARNING]
 > `hoverbar.crx` is self-signed. Standard Google Chrome blocks self-signed `.crx` files outside the Chrome Web Store unless enabled via enterprise policy. On standard Chrome, use **Load unpacked** with `dist/chrome/` in Developer mode instead.
