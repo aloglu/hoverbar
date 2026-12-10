@@ -7,14 +7,18 @@
   display: none !important;
 }
 
-.hoverbar-shell {
+:host,
+:root {
   --hoverbar-bg-base: Canvas;
-  --hoverbar-bg-opacity: 78%;
-  --hoverbar-bg: color-mix(in srgb, var(--hoverbar-bg-base) var(--hoverbar-bg-opacity), transparent);
-  --hoverbar-blur: 18px;
   --hoverbar-fg: CanvasText;
   --hoverbar-border: color-mix(in srgb, CanvasText 14%, transparent);
   --hoverbar-shadow: rgba(15, 23, 42, 0.18);
+}
+
+.hoverbar-shell {
+  --hoverbar-bg-opacity: 78%;
+  --hoverbar-bg: color-mix(in srgb, var(--hoverbar-bg-base) var(--hoverbar-bg-opacity), transparent);
+  --hoverbar-blur: 18px;
   --hoverbar-folder-color: color-mix(in srgb, var(--hoverbar-fg) 18%, transparent);
   --hoverbar-zoom-scale: 1;
   --hoverbar-trigger-size: 10px;

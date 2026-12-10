@@ -34,6 +34,7 @@ test("color parsing and luminance helpers", () => {
   assert.equal(isDark("#f8f9fb"), false);
   assert.equal(withAlpha("#1e1e2e", 0.5), "rgba(30, 30, 46, 0.5)");
   assert.equal(normalizeHexColor(" #aBc123 "), "#aBc123");
+  assert.equal(normalizeHexColor("1e1e2e"), "#1e1e2e");
   assert.equal(normalizeHexColor("#123"), "");
 });
 

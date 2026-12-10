@@ -1,6 +1,7 @@
 import { browser } from "../shared/browser.js";
 import { firstColor, isDark, normalizeHexColor } from "../shared/color.js";
 import {
+  hasSettingsChange,
   loadSyncedSettings,
   saveSyncedSettings,
   SYNC_SETTINGS_DEFAULTS
@@ -8,6 +9,26 @@ import {
 
 if (!document.documentElement.dataset.view) {
   document.documentElement.dataset.view = "popup";
+}
+
+let saveTimer = null;
+let pendingSave = false;
+
+function scheduleSave() {
+  pendingSave = true;
+  window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => {
+    saveTimer = null;
+    pendingSave = false;
+    save();
+  }, 150);
+}
+
+function flushSave() {
+  window.clearTimeout(saveTimer);
+  saveTimer = null;
+  pendingSave = false;
+  save();
 }
 
 const controls = {
@@ -50,6 +71,26 @@ if (browser.theme?.onUpdated) {
   });
 }
 
+browser.storage.onChanged.addListener((changes, areaName) => {
+  if ((areaName !== "sync" && areaName !== "local") || !hasSettingsChange(changes)) {
+    return;
+  }
+
+  loadSyncedSettings(browser)
+    .then((settings) => {
+      applySettingsToControls(settings);
+    })
+    .catch((error) => {
+      console.warn("Hoverbar options sync update failed", error);
+    });
+});
+
+window.addEventListener("pagehide", () => {
+  if (pendingSave) {
+    flushSave();
+  }
+});
+
 for (const el of [
   controls.showNames,
   controls.showFolderNames,
@@ -78,13 +119,17 @@ controls.folderColorPicker.addEventListener("input", () => {
   const hex = controls.folderColorPicker.value.toUpperCase();
   controls.folderColorText.value = hex;
   controls.folderColorClear.hidden = false;
-  save();
+  scheduleSave();
+});
+
+controls.folderColorPicker.addEventListener("change", () => {
+  flushSave();
 });
 
 controls.folderColorText.addEventListener("input", () => {
   if (!controls.folderColorText.value.trim()) {
     controls.folderColorClear.hidden = true;
-    save();
+    scheduleSave();
     return;
   }
 
@@ -96,20 +141,24 @@ controls.folderColorText.addEventListener("input", () => {
   controls.folderColorText.value = normalized.toUpperCase();
   controls.folderColorPicker.value = normalized.toLowerCase();
   controls.folderColorClear.hidden = false;
-  save();
+  scheduleSave();
 });
 
 controls.folderColorClear.addEventListener("click", () => {
   controls.folderColorText.value = "";
   controls.folderColorPicker.value = "#d0a21b";
   controls.folderColorClear.hidden = true;
-  save();
+  flushSave();
 });
 
 // Custom background color picker <-> hex input
 controls.customBgPicker.addEventListener("input", () => {
   controls.customBgText.value = controls.customBgPicker.value.toUpperCase();
-  save();
+  scheduleSave();
+});
+
+controls.customBgPicker.addEventListener("change", () => {
+  flushSave();
 });
 
 controls.customBgText.addEventListener("input", () => {
@@ -119,13 +168,17 @@ controls.customBgText.addEventListener("input", () => {
   }
   controls.customBgText.value = normalized.toUpperCase();
   controls.customBgPicker.value = normalized.toLowerCase();
-  save();
+  scheduleSave();
 });
 
 // Custom text color picker <-> hex input
 controls.customFgPicker.addEventListener("input", () => {
   controls.customFgText.value = controls.customFgPicker.value.toUpperCase();
-  save();
+  scheduleSave();
+});
+
+controls.customFgPicker.addEventListener("change", () => {
+  flushSave();
 });
 
 controls.customFgText.addEventListener("input", () => {
@@ -135,18 +188,26 @@ controls.customFgText.addEventListener("input", () => {
   }
   controls.customFgText.value = normalized.toUpperCase();
   controls.customFgPicker.value = normalized.toLowerCase();
-  save();
+  scheduleSave();
 });
 
 // Opacity & Blur sliders
 controls.barOpacity.addEventListener("input", () => {
   controls.barOpacityValue.textContent = `${controls.barOpacity.value}%`;
-  save();
+  scheduleSave();
+});
+
+controls.barOpacity.addEventListener("change", () => {
+  flushSave();
 });
 
 controls.barBlur.addEventListener("input", () => {
   controls.barBlurValue.textContent = `${controls.barBlur.value}px`;
-  save();
+  scheduleSave();
+});
+
+controls.barBlur.addEventListener("change", () => {
+  flushSave();
 });
 
 function updateCustomColorVisibility() {
@@ -155,17 +216,14 @@ function updateCustomColorVisibility() {
   controls.customFgRow.hidden = !isCustom;
 }
 
-async function init() {
-  const [settings] = await Promise.all([
-    loadSyncedSettings(browser),
-    applyTheme()
-  ]);
-
+function applySettingsToControls(settings) {
   controls.showNames.checked = settings.showNames;
   controls.showFolderNames.checked = settings.showFolderNames;
   controls.showNewtabBar.checked = settings.showNewtabBar;
 
-  controls.folderColorText.value = settings.folderColor ? settings.folderColor.toUpperCase() : "";
+  if (document.activeElement !== controls.folderColorText) {
+    controls.folderColorText.value = settings.folderColor ? settings.folderColor.toUpperCase() : "";
+  }
   controls.folderColorPicker.value = settings.folderColor ? settings.folderColor.toLowerCase() : "#d0a21b";
   controls.folderColorClear.hidden = !settings.folderColor;
 
@@ -179,9 +237,13 @@ async function init() {
   controls.triggerSizePx.value = String(settings.triggerSizePx);
 
   controls.themeMode.value = settings.themeMode;
-  controls.customBgText.value = settings.customBgColor.toUpperCase();
+  if (document.activeElement !== controls.customBgText) {
+    controls.customBgText.value = settings.customBgColor.toUpperCase();
+  }
   controls.customBgPicker.value = settings.customBgColor.toLowerCase();
-  controls.customFgText.value = settings.customFgColor.toUpperCase();
+  if (document.activeElement !== controls.customFgText) {
+    controls.customFgText.value = settings.customFgColor.toUpperCase();
+  }
   controls.customFgPicker.value = settings.customFgColor.toLowerCase();
   updateCustomColorVisibility();
 
@@ -189,6 +251,15 @@ async function init() {
   controls.barOpacityValue.textContent = `${settings.barOpacity}%`;
   controls.barBlur.value = String(settings.barBlur);
   controls.barBlurValue.textContent = `${settings.barBlur}px`;
+}
+
+async function init() {
+  const [settings] = await Promise.all([
+    loadSyncedSettings(browser),
+    applyTheme()
+  ]);
+
+  applySettingsToControls(settings);
 
   window.requestAnimationFrame(() => {
     window.requestAnimationFrame(() => {

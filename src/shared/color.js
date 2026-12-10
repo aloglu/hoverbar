@@ -4,7 +4,10 @@ export function firstColor(...values) {
 
 export function normalizeHexColor(value) {
   const trimmed = typeof value === "string" ? value.trim() : "";
-  return /^#[0-9a-f]{6}$/i.test(trimmed) ? trimmed : "";
+  if (/^#[0-9a-f]{6}$/i.test(trimmed)) {
+    return trimmed;
+  }
+  return /^[0-9a-f]{6}$/i.test(trimmed) ? `#${trimmed}` : "";
 }
 
 export function parseColor(color) {

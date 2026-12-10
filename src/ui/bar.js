@@ -700,17 +700,24 @@ export function createHoverbarUI(options) {
   });
 
   // Global & root interaction bindings
-  document.addEventListener("click", (event) => {
-    const path = event.composedPath();
-    const inside = mode === "overlay"
-      ? path.includes(host)
-      : path.some((node) => node instanceof Element && node.closest?.(".hoverbar-shell"));
-    if (!inside) {
-      contextMenuController.hideContextMenu();
-      dialogs.hideDialog();
-      closeMenus();
-    }
-  });
+  const listenerController = new AbortController();
+  const { signal } = listenerController;
+
+  document.addEventListener(
+    "click",
+    (event) => {
+      const path = event.composedPath();
+      const inside = mode === "overlay"
+        ? path.includes(host)
+        : path.some((node) => node instanceof Element && node.closest?.(".hoverbar-shell"));
+      if (!inside) {
+        contextMenuController.hideContextMenu();
+        dialogs.hideDialog();
+        closeMenus();
+      }
+    },
+    { signal }
+  );
 
   document.addEventListener(
     "pointerdown",
@@ -720,7 +727,7 @@ export function createHoverbarUI(options) {
         contextMenuController.hideContextMenu();
       }
     },
-    true
+    { capture: true, signal }
   );
 
   root.addEventListener(
@@ -735,16 +742,20 @@ export function createHoverbarUI(options) {
         dialogs.hideDialog();
       }
     },
-    true
+    { capture: true, signal }
   );
 
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      dialogs.hideDialog();
-      contextMenuController.hideContextMenu();
-      closeMenus();
-    }
-  });
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key === "Escape") {
+        dialogs.hideDialog();
+        contextMenuController.hideContextMenu();
+        closeMenus();
+      }
+    },
+    { signal }
+  );
 
   document.addEventListener(
     "dragover",
@@ -754,7 +765,7 @@ export function createHoverbarUI(options) {
       }
       dragDrop.syncDragOpenToPoint(event.clientX, event.clientY);
     },
-    true
+    { capture: true, signal }
   );
 
   shell.addEventListener("pointermove", (event) => {
@@ -792,8 +803,8 @@ export function createHoverbarUI(options) {
     { passive: false }
   );
 
-  window.addEventListener("resize", scheduleResizeSync, { passive: true });
-  window.visualViewport?.addEventListener("resize", scheduleResizeSync, { passive: true });
+  window.addEventListener("resize", scheduleResizeSync, { passive: true, signal });
+  window.visualViewport?.addEventListener("resize", scheduleResizeSync, { passive: true, signal });
 
   return {
     setState(nextState) {
@@ -836,6 +847,7 @@ export function createHoverbarUI(options) {
     },
     destroy() {
       window.cancelAnimationFrame(zoomSyncFrame);
+      listenerController.abort();
     }
   };
 }
