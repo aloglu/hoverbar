@@ -7,7 +7,13 @@ export function normalizeHexColor(value) {
   if (/^#[0-9a-f]{6}$/i.test(trimmed)) {
     return trimmed;
   }
-  return /^[0-9a-f]{6}$/i.test(trimmed) ? `#${trimmed}` : "";
+  if (/^[0-9a-f]{6}$/i.test(trimmed)) {
+    return `#${trimmed}`;
+  }
+  if (/^#[0-9a-f]{3}$/i.test(trimmed)) {
+    return `#${trimmed[1]}${trimmed[1]}${trimmed[2]}${trimmed[2]}${trimmed[3]}${trimmed[3]}`;
+  }
+  return "";
 }
 
 export function parseColor(color) {

@@ -43,6 +43,19 @@ export function createDialogController({ popupLayer, setLayerPosition, onCloseMe
   function mountDialog(dialog) {
     hideDialog();
     onCloseMenus();
+    dialog.addEventListener("keydown", (event) => {
+      event.stopPropagation();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        hideDialog();
+      }
+    });
+    dialog.addEventListener("keyup", (event) => {
+      event.stopPropagation();
+    });
+    dialog.addEventListener("keypress", (event) => {
+      event.stopPropagation();
+    });
     activeDialog = dialog;
     popupLayer.append(activeDialog);
     const rect = activeDialog.getBoundingClientRect();

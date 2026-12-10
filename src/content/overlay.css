@@ -4,6 +4,10 @@
   all: initial;
 }
 
+:host([hidden]) {
+  display: none !important;
+}
+
 .hoverbar-shell {
   pointer-events: none;
 }

@@ -35,7 +35,7 @@ const controls = {
   showNames: document.getElementById("show-names"),
   showFolderNames: document.getElementById("show-folder-names"),
   showNewtabBar: document.getElementById("show-newtab-bar"),
-  folderColorPicker: document.getElementById("folder-color-picker"),
+  folderColorSwatch: document.getElementById("folder-color-swatch"),
   folderColorText: document.getElementById("folder-color-text"),
   folderColorClear: document.getElementById("folder-color-clear"),
   folderIconMode: document.getElementById("folder-icon-mode"),
@@ -50,9 +50,9 @@ const controls = {
   themeMode: document.getElementById("theme-mode"),
   customBgRow: document.getElementById("custom-bg-row"),
   customFgRow: document.getElementById("custom-fg-row"),
-  customBgPicker: document.getElementById("custom-bg-picker"),
+  customBgSwatch: document.getElementById("custom-bg-swatch"),
   customBgText: document.getElementById("custom-bg-text"),
-  customFgPicker: document.getElementById("custom-fg-picker"),
+  customFgSwatch: document.getElementById("custom-fg-swatch"),
   customFgText: document.getElementById("custom-fg-text"),
   barOpacity: document.getElementById("bar-opacity"),
   barOpacityValue: document.getElementById("bar-opacity-value"),
@@ -116,81 +116,89 @@ controls.themeMode.addEventListener("change", () => {
   save();
 });
 
-// Folder color picker <-> hex input + clear
-controls.folderColorPicker.addEventListener("input", () => {
-  const hex = controls.folderColorPicker.value.toUpperCase();
-  controls.folderColorText.value = hex;
-  controls.folderColorClear.hidden = false;
-  scheduleSave();
-});
+function setSwatchColor(swatch, color) {
+  if (color) {
+    swatch.classList.remove("is-auto");
+    swatch.style.setProperty("--swatch-color", color);
+  } else {
+    swatch.classList.add("is-auto");
+    swatch.style.removeProperty("--swatch-color");
+  }
+}
 
-controls.folderColorPicker.addEventListener("change", () => {
-  flushSave();
-});
+function isFullHexInput(value) {
+  return /^#?[0-9a-f]{6}$/i.test(value.trim());
+}
 
+// Folder hex input + clear
 controls.folderColorText.addEventListener("input", () => {
   if (!controls.folderColorText.value.trim()) {
+    setSwatchColor(controls.folderColorSwatch, "");
     controls.folderColorClear.hidden = true;
-    scheduleSave();
+    flushSave();
+    return;
+  }
+
+  if (!isFullHexInput(controls.folderColorText.value)) {
     return;
   }
 
   const normalized = normalizeHexColor(controls.folderColorText.value);
-  if (!normalized) {
-    return;
-  }
-
   controls.folderColorText.value = normalized.toUpperCase();
-  controls.folderColorPicker.value = normalized.toLowerCase();
+  setSwatchColor(controls.folderColorSwatch, normalized);
   controls.folderColorClear.hidden = false;
-  scheduleSave();
+  flushSave();
+});
+
+controls.folderColorText.addEventListener("change", () => {
+  const normalized = normalizeHexColor(controls.folderColorText.value);
+  controls.folderColorText.value = normalized ? normalized.toUpperCase() : "";
+  setSwatchColor(controls.folderColorSwatch, normalized);
+  controls.folderColorClear.hidden = !normalized;
+  flushSave();
 });
 
 controls.folderColorClear.addEventListener("click", () => {
   controls.folderColorText.value = "";
-  controls.folderColorPicker.value = "#d0a21b";
+  setSwatchColor(controls.folderColorSwatch, "");
   controls.folderColorClear.hidden = true;
   flushSave();
 });
 
-// Custom background color picker <-> hex input
-controls.customBgPicker.addEventListener("input", () => {
-  controls.customBgText.value = controls.customBgPicker.value.toUpperCase();
-  scheduleSave();
-});
-
-controls.customBgPicker.addEventListener("change", () => {
-  flushSave();
-});
-
+// Custom background hex input
 controls.customBgText.addEventListener("input", () => {
-  const normalized = normalizeHexColor(controls.customBgText.value);
-  if (!normalized) {
+  if (!isFullHexInput(controls.customBgText.value)) {
     return;
   }
+  const normalized = normalizeHexColor(controls.customBgText.value);
   controls.customBgText.value = normalized.toUpperCase();
-  controls.customBgPicker.value = normalized.toLowerCase();
-  scheduleSave();
-});
-
-// Custom text color picker <-> hex input
-controls.customFgPicker.addEventListener("input", () => {
-  controls.customFgText.value = controls.customFgPicker.value.toUpperCase();
-  scheduleSave();
-});
-
-controls.customFgPicker.addEventListener("change", () => {
+  setSwatchColor(controls.customBgSwatch, normalized);
   flushSave();
 });
 
+controls.customBgText.addEventListener("change", () => {
+  const normalized = normalizeHexColor(controls.customBgText.value) || SYNC_SETTINGS_DEFAULTS.customBgColor;
+  controls.customBgText.value = normalized.toUpperCase();
+  setSwatchColor(controls.customBgSwatch, normalized);
+  flushSave();
+});
+
+// Custom text hex input
 controls.customFgText.addEventListener("input", () => {
-  const normalized = normalizeHexColor(controls.customFgText.value);
-  if (!normalized) {
+  if (!isFullHexInput(controls.customFgText.value)) {
     return;
   }
+  const normalized = normalizeHexColor(controls.customFgText.value);
   controls.customFgText.value = normalized.toUpperCase();
-  controls.customFgPicker.value = normalized.toLowerCase();
-  scheduleSave();
+  setSwatchColor(controls.customFgSwatch, normalized);
+  flushSave();
+});
+
+controls.customFgText.addEventListener("change", () => {
+  const normalized = normalizeHexColor(controls.customFgText.value) || SYNC_SETTINGS_DEFAULTS.customFgColor;
+  controls.customFgText.value = normalized.toUpperCase();
+  setSwatchColor(controls.customFgSwatch, normalized);
+  flushSave();
 });
 
 // Opacity & Blur sliders
@@ -226,7 +234,7 @@ function applySettingsToControls(settings) {
   if (document.activeElement !== controls.folderColorText) {
     controls.folderColorText.value = settings.folderColor ? settings.folderColor.toUpperCase() : "";
   }
-  controls.folderColorPicker.value = settings.folderColor ? settings.folderColor.toLowerCase() : "#d0a21b";
+  setSwatchColor(controls.folderColorSwatch, settings.folderColor);
   controls.folderColorClear.hidden = !settings.folderColor;
 
   controls.folderIconMode.value = settings.folderIconMode;
@@ -243,11 +251,11 @@ function applySettingsToControls(settings) {
   if (document.activeElement !== controls.customBgText) {
     controls.customBgText.value = settings.customBgColor.toUpperCase();
   }
-  controls.customBgPicker.value = settings.customBgColor.toLowerCase();
+  setSwatchColor(controls.customBgSwatch, settings.customBgColor);
   if (document.activeElement !== controls.customFgText) {
     controls.customFgText.value = settings.customFgColor.toUpperCase();
   }
-  controls.customFgPicker.value = settings.customFgColor.toLowerCase();
+  setSwatchColor(controls.customFgSwatch, settings.customFgColor);
   updateCustomColorVisibility();
 
   controls.barOpacity.value = String(settings.barOpacity);

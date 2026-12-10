@@ -35,7 +35,10 @@ test("color parsing and luminance helpers", () => {
   assert.equal(withAlpha("#1e1e2e", 0.5), "rgba(30, 30, 46, 0.5)");
   assert.equal(normalizeHexColor(" #aBc123 "), "#aBc123");
   assert.equal(normalizeHexColor("1e1e2e"), "#1e1e2e");
-  assert.equal(normalizeHexColor("#123"), "");
+  assert.equal(normalizeHexColor("#123"), "#112233");
+  assert.equal(normalizeHexColor("#f0a"), "#ff00aa");
+  assert.equal(normalizeHexColor("bad"), "");
+  assert.equal(normalizeHexColor("#12"), "");
 });
 
 test("resolveEffectiveTheme handles auto, light, dark, and custom modes", () => {

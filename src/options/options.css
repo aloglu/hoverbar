@@ -281,31 +281,23 @@ html[data-ready="true"] .toggle-track::after {
   gap: 6px;
 }
 
-.swatch-input {
-  appearance: none;
-  -webkit-appearance: none;
+.color-swatch {
   width: 24px;
   height: 24px;
-  padding: 0;
   border: 1px solid var(--ui-field-border);
   border-radius: 6px;
-  background: transparent;
-  cursor: pointer;
-  overflow: hidden;
+  background: var(--swatch-color, transparent);
+  flex: 0 0 auto;
 }
 
-.swatch-input::-webkit-color-swatch-wrapper {
-  padding: 0;
-}
-
-.swatch-input::-webkit-color-swatch {
-  border: 0;
-  border-radius: 5px;
-}
-
-.swatch-input::-moz-color-swatch {
-  border: 0;
-  border-radius: 5px;
+.color-swatch.is-auto {
+  background: linear-gradient(
+    135deg,
+    transparent 45%,
+    var(--ui-field-border) 45%,
+    var(--ui-field-border) 55%,
+    transparent 55%
+  );
 }
 
 .hex-input {

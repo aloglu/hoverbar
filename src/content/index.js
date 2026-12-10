@@ -261,6 +261,17 @@ async function initHoverbar() {
     ui.setState(nextState);
   }
 
+  function syncFullscreenState() {
+    const inFullscreen = Boolean(document.fullscreenElement);
+    host.hidden = inFullscreen;
+    if (inFullscreen) {
+      resetTransientState();
+    }
+  }
+
+  document.addEventListener("fullscreenchange", syncFullscreenState);
+  syncFullscreenState();
+
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       resetTransientState();
@@ -279,6 +290,11 @@ async function initHoverbar() {
     if (event.persisted) {
       applyHost();
       observeHost();
+      syncFullscreenState();
+      browser.runtime
+        .sendMessage({ type: "hoverbar:get-state" })
+        .then(applyState)
+        .catch(() => {});
     }
   });
 
