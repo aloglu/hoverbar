@@ -4,6 +4,16 @@ Hoverbar is a browser extension for **Firefox** and **Chrome** (Chromium-based b
 
 I used to handle this with a custom [`userChrome.css`](https://github.com/aloglu/dotfiles/blob/main/.chezmoitemplates/firefox/userChrome.css), but I created this extension because it cannot create an auto-hiding bookmarks bar that overlays the page instead of pushing it up or down, which was annoying.
 
+## Install
+
+Download the latest release from [GitHub Releases](https://github.com/aloglu/hoverbar/releases/latest):
+
+- **Firefox:** [hoverbar.xpi](https://github.com/aloglu/hoverbar/releases/latest/download/hoverbar.xpi)
+- **Chrome (Chromium-based):** [hoverbar.crx](https://github.com/aloglu/hoverbar/releases/latest/download/hoverbar.crx)
+
+> [!WARNING]
+> `hoverbar.crx` is self-signed. Standard Google Chrome blocks self-signed `.crx` files outside the Chrome Web Store unless enabled via enterprise policy. On standard Chrome, use **Load unpacked** with `dist/chrome/` in Developer mode instead.
+
 ## Features
 
 - Shows your Bookmarks Toolbar as a hover-revealed overlay on regular web pages.
