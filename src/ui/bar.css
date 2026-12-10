@@ -1,11 +1,23 @@
-:root {
-  color-scheme: light dark;
-  --hoverbar-bg: color-mix(in srgb, Canvas 78%, transparent);
+.hoverbar-shell,
+.hoverbar-shell * {
+  box-sizing: border-box;
+}
+
+.hoverbar-shell [hidden] {
+  display: none !important;
+}
+
+.hoverbar-shell {
+  --hoverbar-bg-base: Canvas;
+  --hoverbar-bg-opacity: 78%;
+  --hoverbar-bg: color-mix(in srgb, var(--hoverbar-bg-base) var(--hoverbar-bg-opacity), transparent);
+  --hoverbar-blur: 18px;
   --hoverbar-fg: CanvasText;
   --hoverbar-border: color-mix(in srgb, CanvasText 14%, transparent);
   --hoverbar-shadow: rgba(15, 23, 42, 0.18);
   --hoverbar-folder-color: color-mix(in srgb, var(--hoverbar-fg) 18%, transparent);
   --hoverbar-zoom-scale: 1;
+  --hoverbar-trigger-size: 10px;
   --hoverbar-icon-size: 20px;
   --hoverbar-menu-icon-size: 20px;
   --hoverbar-current-icon-size: var(--hoverbar-icon-size);
@@ -23,39 +35,18 @@
   --hoverbar-separator-cross-size: 12px;
   --hoverbar-separator-main-size: 36px;
   --hoverbar-separator-line-size: 24px;
-  font: 13px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-[hidden] {
-  display: none !important;
-}
-
-html,
-body {
-  margin: 0;
-  min-height: 100vh;
-  background: Canvas;
-  color: var(--hoverbar-fg);
-}
-
-body {
-  overflow: hidden;
-}
-
-.newtab-shell {
   position: fixed;
   inset: 0 0 auto 0;
   width: calc(100% / var(--hoverbar-zoom-scale));
+  z-index: 2147483647;
+  overflow: visible;
+  font: 13px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: var(--hoverbar-fg);
   transform: scale(var(--hoverbar-zoom-scale));
   transform-origin: top left;
 }
 
-.newtab-shell.spacing-compact {
+.hoverbar-shell.spacing-compact {
   --hoverbar-bar-gap: 4px;
   --hoverbar-bar-padding-block-start: 5px;
   --hoverbar-bar-padding-inline: 8px;
@@ -71,7 +62,7 @@ body {
   --hoverbar-separator-line-size: 20px;
 }
 
-.newtab-shell.spacing-comfortable {
+.hoverbar-shell.spacing-comfortable {
   --hoverbar-bar-gap: 8px;
   --hoverbar-bar-padding-block-start: 9px;
   --hoverbar-bar-padding-inline: 12px;
@@ -87,63 +78,69 @@ body {
   --hoverbar-separator-line-size: 28px;
 }
 
-.newtab-shell.position-bottom {
+.hoverbar-shell.position-bottom {
   inset: auto 0 0 0;
   transform-origin: bottom left;
 }
 
-.newtab-shell.position-left,
-.newtab-shell.position-right {
+.hoverbar-shell.position-left,
+.hoverbar-shell.position-right {
   width: auto;
   height: calc(100% / var(--hoverbar-zoom-scale));
 }
 
-.newtab-shell.position-left {
+.hoverbar-shell.position-left {
   inset: 0 auto 0 0;
   transform-origin: top left;
 }
 
-.newtab-shell.position-right {
+.hoverbar-shell.position-right {
   inset: 0 0 0 auto;
   transform-origin: top right;
 }
 
-.newtab-scroll {
+.hoverbar-scroll {
   width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: none;
 }
 
-.newtab-shell.position-left .newtab-scroll,
-.newtab-shell.position-right .newtab-scroll {
+.hoverbar-shell.position-left .hoverbar-scroll,
+.hoverbar-shell.position-right .hoverbar-scroll {
   width: auto;
   height: 100%;
   overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior-x: none;
+  overscroll-behavior-y: contain;
 }
 
-.newtab-scroll::-webkit-scrollbar {
+.hoverbar-scroll::-webkit-scrollbar {
   display: none;
 }
 
-.newtab-items,
-.newtab-menu {
+.hoverbar-items,
+.hoverbar-menu {
   display: flex;
   align-items: center;
   gap: var(--hoverbar-bar-gap);
   background: var(--hoverbar-bg);
   color: var(--hoverbar-fg);
   border: 1px solid var(--hoverbar-border);
+  border-radius: 0;
   box-shadow: 0 14px 34px -16px var(--hoverbar-shadow);
-  backdrop-filter: blur(18px) saturate(1.1);
-  -webkit-backdrop-filter: blur(18px) saturate(1.1);
+  backdrop-filter: blur(var(--hoverbar-blur)) saturate(1.1);
+  -webkit-backdrop-filter: blur(var(--hoverbar-blur)) saturate(1.1);
 }
 
-.newtab-items {
+.hoverbar-items {
   width: max-content;
   min-width: 100%;
   min-height: 50px;
+  margin-top: 0;
   padding: var(--hoverbar-bar-padding-block-start) var(--hoverbar-bar-padding-inline) var(--hoverbar-bar-padding-block-end);
   justify-content: center;
   border-left: 0;
@@ -152,8 +149,8 @@ body {
   border-radius: 0;
 }
 
-.newtab-shell.position-left .newtab-items,
-.newtab-shell.position-right .newtab-items {
+.hoverbar-shell.position-left .hoverbar-items,
+.hoverbar-shell.position-right .hoverbar-items {
   flex-direction: column;
   width: max-content;
   min-width: 0;
@@ -164,28 +161,28 @@ body {
   border-bottom: 0;
 }
 
-.newtab-shell.position-left .newtab-items {
+.hoverbar-shell.position-left .hoverbar-items {
   border-left: 0;
   border-right: 1px solid var(--hoverbar-border);
 }
 
-.newtab-shell.position-right .newtab-items {
+.hoverbar-shell.position-right .hoverbar-items {
   border-right: 0;
   border-left: 1px solid var(--hoverbar-border);
 }
 
-.newtab-shell.position-bottom .newtab-items {
+.hoverbar-shell.position-bottom .hoverbar-items {
   border-top: 1px solid var(--hoverbar-border);
   border-bottom: 0;
 }
 
-.newtab-item,
-.newtab-menu-row {
+.hoverbar-item,
+.hoverbar-menu-row {
   position: relative;
   flex: 0 0 auto;
 }
 
-.newtab-button {
+.hoverbar-button {
   appearance: none;
   border: 0;
   background: transparent;
@@ -202,65 +199,65 @@ body {
   transition: background-color 140ms ease;
 }
 
-.newtab-button:hover,
-.newtab-button:focus-visible {
+.hoverbar-button:hover,
+.hoverbar-button:focus-visible {
   background: color-mix(in srgb, var(--hoverbar-fg) 10%, transparent);
   outline: none;
 }
 
-.newtab-button.is-dragging,
-.newtab-bookmark-separator.is-dragging {
+.hoverbar-button.is-dragging,
+.hoverbar-bookmark-separator.is-dragging {
   opacity: 0.45;
 }
 
-.newtab-button.drop-before,
-.newtab-button.drop-after,
-.newtab-button.drop-inside,
-.newtab-bookmark-separator.drop-before,
-.newtab-bookmark-separator.drop-after {
+.hoverbar-button.drop-before,
+.hoverbar-button.drop-after,
+.hoverbar-button.drop-inside,
+.hoverbar-bookmark-separator.drop-before,
+.hoverbar-bookmark-separator.drop-after {
   background: color-mix(in srgb, var(--hoverbar-fg) 14%, transparent);
 }
 
-.newtab-button.drop-before,
-.newtab-bookmark-separator.drop-before {
+.hoverbar-button.drop-before,
+.hoverbar-bookmark-separator.drop-before {
   box-shadow: inset 3px 0 0 var(--hoverbar-fg);
 }
 
-.newtab-button.drop-after,
-.newtab-bookmark-separator.drop-after {
+.hoverbar-button.drop-after,
+.hoverbar-bookmark-separator.drop-after {
   box-shadow: inset -3px 0 0 var(--hoverbar-fg);
 }
 
-.newtab-menu-button.drop-before,
-.newtab-menu-bookmark-separator.drop-before {
+.hoverbar-menu-button.drop-before,
+.hoverbar-menu-bookmark-separator.drop-before {
   box-shadow: inset 0 3px 0 var(--hoverbar-fg);
 }
 
-.newtab-menu-button.drop-after,
-.newtab-menu-bookmark-separator.drop-after {
+.hoverbar-menu-button.drop-after,
+.hoverbar-menu-bookmark-separator.drop-after {
   box-shadow: inset 0 -3px 0 var(--hoverbar-fg);
 }
 
-.newtab-shell.position-left .newtab-items > .newtab-item > .newtab-button.drop-before,
-.newtab-shell.position-right .newtab-items > .newtab-item > .newtab-button.drop-before,
-.newtab-shell.position-left .newtab-items > .newtab-item > .newtab-bookmark-separator.drop-before,
-.newtab-shell.position-right .newtab-items > .newtab-item > .newtab-bookmark-separator.drop-before {
+.hoverbar-shell.position-left .hoverbar-items > .hoverbar-item > .hoverbar-button.drop-before,
+.hoverbar-shell.position-right .hoverbar-items > .hoverbar-item > .hoverbar-button.drop-before,
+.hoverbar-shell.position-left .hoverbar-items > .hoverbar-item > .hoverbar-bookmark-separator.drop-before,
+.hoverbar-shell.position-right .hoverbar-items > .hoverbar-item > .hoverbar-bookmark-separator.drop-before {
   box-shadow: inset 0 3px 0 var(--hoverbar-fg);
 }
 
-.newtab-shell.position-left .newtab-items > .newtab-item > .newtab-button.drop-after,
-.newtab-shell.position-right .newtab-items > .newtab-item > .newtab-button.drop-after,
-.newtab-shell.position-left .newtab-items > .newtab-item > .newtab-bookmark-separator.drop-after,
-.newtab-shell.position-right .newtab-items > .newtab-item > .newtab-bookmark-separator.drop-after {
+.hoverbar-shell.position-left .hoverbar-items > .hoverbar-item > .hoverbar-button.drop-after,
+.hoverbar-shell.position-right .hoverbar-items > .hoverbar-item > .hoverbar-button.drop-after,
+.hoverbar-shell.position-left .hoverbar-items > .hoverbar-item > .hoverbar-bookmark-separator.drop-after,
+.hoverbar-shell.position-right .hoverbar-items > .hoverbar-item > .hoverbar-bookmark-separator.drop-after {
   box-shadow: inset 0 -3px 0 var(--hoverbar-fg);
 }
 
-.newtab-button.drop-inside {
+.hoverbar-button.drop-inside {
   outline: 2px solid color-mix(in srgb, var(--hoverbar-fg) 42%, transparent);
   outline-offset: -2px;
 }
 
-.newtab-icon-wrap {
+.hoverbar-icon-wrap {
   --hoverbar-current-icon-size: var(--hoverbar-icon-size);
   width: var(--hoverbar-current-icon-size);
   height: var(--hoverbar-current-icon-size);
@@ -272,8 +269,8 @@ body {
   overflow: hidden;
 }
 
-.newtab-icon,
-.newtab-fallback-icon {
+.hoverbar-icon,
+.hoverbar-fallback-icon {
   position: absolute;
   inset: 0;
   width: var(--hoverbar-current-icon-size);
@@ -281,13 +278,13 @@ body {
   border-radius: 5px;
 }
 
-.newtab-icon {
+.hoverbar-icon {
   display: block;
   flex: 0 0 auto;
   object-fit: cover;
 }
 
-.newtab-fallback-icon {
+.hoverbar-fallback-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -299,7 +296,7 @@ body {
   line-height: 1;
 }
 
-.newtab-folder-glyph {
+.hoverbar-folder-glyph {
   position: relative;
   width: calc(var(--hoverbar-current-icon-size) * 0.9);
   height: calc(var(--hoverbar-current-icon-size) * 0.7);
@@ -307,7 +304,7 @@ body {
   background: var(--hoverbar-folder-color);
 }
 
-.newtab-folder-tab {
+.hoverbar-folder-tab {
   position: absolute;
   left: 1px;
   top: calc(var(--hoverbar-current-icon-size) * -0.15);
@@ -317,12 +314,12 @@ body {
   background: color-mix(in srgb, var(--hoverbar-folder-color) 86%, var(--hoverbar-fg));
 }
 
-.newtab-folder-emoji {
+.hoverbar-folder-emoji {
   font-size: calc(var(--hoverbar-current-icon-size) * 0.9);
   line-height: 1;
 }
 
-.newtab-folder-emoji-badge {
+.hoverbar-folder-emoji-badge {
   position: absolute;
   right: -2px;
   bottom: -2px;
@@ -336,7 +333,7 @@ body {
   font-size: calc(var(--hoverbar-current-icon-size) * 0.5);
 }
 
-.newtab-label {
+.hoverbar-label {
   display: none;
   white-space: nowrap;
   max-width: 180px;
@@ -344,15 +341,15 @@ body {
   text-overflow: ellipsis;
 }
 
-.show-names .newtab-label {
+.show-names .hoverbar-label {
   display: inline;
 }
 
-.show-folder-names .newtab-label-menu {
+.show-folder-names .hoverbar-label-menu {
   display: inline;
 }
 
-.newtab-bookmark-separator {
+.hoverbar-bookmark-separator {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -362,87 +359,89 @@ body {
   cursor: default;
 }
 
-.newtab-bookmark-separator::before {
+.hoverbar-bookmark-separator::before {
   content: "";
   width: 1px;
   height: var(--hoverbar-separator-line-size);
   background: var(--hoverbar-border);
 }
 
-.newtab-shell.position-left .newtab-items > .newtab-item > .newtab-bookmark-separator,
-.newtab-shell.position-right .newtab-items > .newtab-item > .newtab-bookmark-separator {
+.hoverbar-shell.position-left .hoverbar-items > .hoverbar-item > .hoverbar-bookmark-separator,
+.hoverbar-shell.position-right .hoverbar-items > .hoverbar-item > .hoverbar-bookmark-separator {
   width: var(--hoverbar-separator-main-size);
   height: var(--hoverbar-separator-cross-size);
 }
 
-.newtab-shell.position-left .newtab-items > .newtab-item > .newtab-bookmark-separator::before,
-.newtab-shell.position-right .newtab-items > .newtab-item > .newtab-bookmark-separator::before {
+.hoverbar-shell.position-left .hoverbar-items > .hoverbar-item > .hoverbar-bookmark-separator::before,
+.hoverbar-shell.position-right .hoverbar-items > .hoverbar-item > .hoverbar-bookmark-separator::before {
   width: var(--hoverbar-separator-line-size);
   height: 1px;
 }
 
-.newtab-menu-bookmark-separator {
+.hoverbar-menu-bookmark-separator {
   width: 100%;
   height: 13px;
   margin: 2px 0;
 }
 
-.newtab-menu-bookmark-separator::before {
+.hoverbar-menu-bookmark-separator::before {
   width: 100%;
   height: 1px;
 }
 
-.newtab-menu {
+.hoverbar-menu {
   position: fixed;
   min-width: 220px;
   padding: var(--hoverbar-menu-padding);
-  border-radius: 16px;
+  border-radius: 12px;
   flex-direction: column;
   align-items: stretch;
   pointer-events: auto;
+  z-index: 2;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  z-index: 2;
 }
 
-.newtab-menu::-webkit-scrollbar {
+.hoverbar-menu::-webkit-scrollbar {
   display: none;
 }
 
-.newtab-menu-button {
+.hoverbar-menu-button {
   --hoverbar-current-button-icon-size: var(--hoverbar-menu-icon-size);
   width: 100%;
   justify-content: flex-start;
   min-width: 0;
 }
 
-.newtab-menu .newtab-icon-wrap {
+.hoverbar-menu .hoverbar-icon-wrap {
   --hoverbar-current-icon-size: var(--hoverbar-menu-icon-size);
 }
 
-.newtab-popups {
+.hoverbar-popups {
   position: fixed;
   inset: 0;
   pointer-events: none;
+  z-index: 2147483647;
 }
 
-.newtab-context-menu {
+.hoverbar-context-menu {
   position: fixed;
-  min-width: 190px;
+  min-width: 196px;
   padding: var(--hoverbar-context-padding);
   border: 1px solid var(--hoverbar-border);
   border-radius: 12px;
   background: var(--hoverbar-bg);
   color: var(--hoverbar-fg);
   box-shadow: 0 18px 42px -18px var(--hoverbar-shadow);
-  backdrop-filter: blur(18px) saturate(1.1);
-  -webkit-backdrop-filter: blur(18px) saturate(1.1);
-  z-index: 3;
+  backdrop-filter: blur(var(--hoverbar-blur)) saturate(1.1);
+  -webkit-backdrop-filter: blur(var(--hoverbar-blur)) saturate(1.1);
+  pointer-events: auto;
+  z-index: 2147483647;
 }
 
-.newtab-context-action {
+.hoverbar-context-action {
   appearance: none;
   display: block;
   width: 100%;
@@ -457,41 +456,48 @@ body {
   cursor: pointer;
 }
 
-.newtab-context-action:hover,
-.newtab-context-action:focus-visible {
+.hoverbar-context-action:hover,
+.hoverbar-context-action:focus-visible {
   background: color-mix(in srgb, var(--hoverbar-fg) 10%, transparent);
   outline: none;
 }
 
-.newtab-context-action:disabled {
+.hoverbar-context-action:disabled {
   cursor: default;
   opacity: 0.48;
 }
 
-.newtab-context-separator {
+.hoverbar-context-separator {
   height: 1px;
   margin: 5px 4px;
   background: var(--hoverbar-border);
 }
 
-.newtab-edit-dialog {
+.hoverbar-edit-dialog {
   position: fixed;
   display: grid;
   gap: 10px;
   width: min(360px, calc(100vw - 24px));
-  padding: 12px;
+  padding: 14px;
   border: 1px solid var(--hoverbar-border);
   border-radius: 12px;
   background: var(--hoverbar-bg);
   color: var(--hoverbar-fg);
   box-shadow: 0 18px 42px -18px var(--hoverbar-shadow);
-  backdrop-filter: blur(18px) saturate(1.1);
-  -webkit-backdrop-filter: blur(18px) saturate(1.1);
+  backdrop-filter: blur(var(--hoverbar-blur)) saturate(1.1);
+  -webkit-backdrop-filter: blur(var(--hoverbar-blur)) saturate(1.1);
   pointer-events: auto;
-  z-index: 3;
+  z-index: 2147483647;
 }
 
-.newtab-edit-field {
+.hoverbar-dialog-message {
+  margin: 0;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.hoverbar-edit-field {
   display: grid;
   gap: 5px;
   font: inherit;
@@ -499,7 +505,7 @@ body {
   font-weight: 650;
 }
 
-.newtab-edit-input {
+.hoverbar-edit-input {
   width: 100%;
   min-height: 32px;
   padding: 0 9px;
@@ -511,25 +517,25 @@ body {
   font-weight: 400;
 }
 
-.newtab-edit-input:focus {
+.hoverbar-edit-input:focus {
   outline: 2px solid color-mix(in srgb, var(--hoverbar-fg) 30%, transparent);
   outline-offset: 1px;
 }
 
-.newtab-edit-actions {
+.hoverbar-edit-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
 }
 
-.newtab-edit-error {
+.hoverbar-edit-error {
   margin: -2px 0 0;
-  color: #b42318;
+  color: #e5484d;
   font: inherit;
   font-size: 12px;
 }
 
-.newtab-edit-button {
+.hoverbar-edit-button {
   min-height: 30px;
   padding: 0 12px;
   border: 1px solid var(--hoverbar-border);
@@ -540,12 +546,23 @@ body {
   cursor: pointer;
 }
 
-.newtab-edit-primary {
+.hoverbar-edit-button:hover,
+.hoverbar-edit-button:focus-visible {
+  background: color-mix(in srgb, var(--hoverbar-fg) 10%, transparent);
+  outline: none;
+}
+
+.hoverbar-edit-primary {
   background: color-mix(in srgb, var(--hoverbar-fg) 14%, transparent);
 }
 
+.hoverbar-edit-danger {
+  border-color: color-mix(in srgb, #e5484d 55%, transparent);
+  background: color-mix(in srgb, #e5484d 18%, transparent);
+}
+
 @media (max-width: 720px) {
-  .newtab-items {
+  .hoverbar-items {
     padding-inline: min(8px, var(--hoverbar-bar-padding-inline));
   }
 }

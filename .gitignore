@@ -4,6 +4,10 @@
 .web-ext-config.js
 .DS_Store
 Thumbs.db
+node_modules/
+dist/
 web-ext-artifacts/
 *.zip
 *.xpi
+*.crx
+*.pem

@@ -1,140 +1,40 @@
-const HOVERBAR_PAGE_TYPES = new Set(["text/html", "application/xhtml+xml"]);
+import { browser, getChromeFaviconUrl } from "../shared/browser.js";
+import { destinationIndex, singleEmoji } from "../shared/bookmarks.js";
+import { iconSizeForPreset } from "../shared/settings.js";
 
-if (
-  window.top === window &&
-  document.documentElement instanceof HTMLElement &&
-  HOVERBAR_PAGE_TYPES.has(document.contentType)
-) {
-  initHoverbar().catch((error) => {
-    console.warn("Hoverbar failed to initialize", error);
-  });
-}
+const POINTER_GRACE_PX = 10;
 
-async function initHoverbar() {
-  const host = document.createElement("div");
+export function createHoverbarUI(options) {
+  const {
+    mode,
+    root,
+    host,
+    shell,
+    scrollContainer,
+    itemsContainer,
+    popupLayer,
+    contextMenu,
+    alwaysVisible = false,
+    onBookmarkActivated = null,
+    onMenuPathChange = null,
+    onKeepAlive = null
+  } = options;
 
-  const root = host.attachShadow({ mode: "closed" });
-  const stylesheet = document.createElement("link");
-  stylesheet.rel = "stylesheet";
-  stylesheet.href = browser.runtime.getURL("overlay.css");
-
-  const shell = document.createElement("div");
-  shell.className = "hoverbar-shell";
-
-  const hitbox = document.createElement("div");
-  hitbox.className = "hoverbar-hitbox";
-  hitbox.setAttribute("aria-hidden", "true");
-
-  const panel = document.createElement("div");
-  panel.className = "hoverbar-panel";
-
-  const scroll = document.createElement("div");
-  scroll.className = "hoverbar-scroll";
-
-  const items = document.createElement("div");
-  items.className = "hoverbar-items";
-  items.setAttribute("role", "toolbar");
-  items.setAttribute("aria-label", "Hoverbar bookmarks");
-
-  const popups = document.createElement("div");
-  popups.className = "hoverbar-popups";
-
-  const contextMenuElement = document.createElement("div");
-  contextMenuElement.className = "hoverbar-context-menu";
-  contextMenuElement.hidden = true;
-
-  scroll.append(items);
-  panel.append(scroll);
-  shell.append(hitbox, panel, popups, contextMenuElement);
-
-  root.append(stylesheet, shell);
-
-  const applyHost = () => {
-    if (!document.documentElement.contains(host)) {
-      document.documentElement.append(host);
-    }
-  };
-
-  applyHost();
-
-  const hostObserver = new MutationObserver(() => {
-    applyHost();
-  });
-  hostObserver.observe(document.documentElement, { childList: true });
-
-  if (document.readyState === "loading") {
-    document.addEventListener("readystatechange", applyHost, { passive: true });
-  }
-
-  const itemsContainer = root.querySelector(".hoverbar-items");
-  const scrollContainer = root.querySelector(".hoverbar-scroll");
-  const popupLayer = root.querySelector(".hoverbar-popups");
-  const contextMenu = root.querySelector(".hoverbar-context-menu");
-  const alwaysVisible = window.location.href === "about:blank";
   let state = null;
   let openMenuPath = [];
   let anchorMap = new Map();
   let itemMap = new Map();
   let closeTimer = null;
-  let hoverTimer = null;
-  let hoverVisible = alwaysVisible;
-  let hoverSuppressed = false;
-  let chromeHoverHold = false;
   let draggedItem = null;
   let dragOpenTimer = null;
   let dragOpenTargetId = null;
-  let editDialog = null;
+  let activeDialog = null;
   let layoutScale = 1;
-  let baseDevicePixelRatio = null;
+  let lastDevicePixelRatio = window.devicePixelRatio || 1;
   let zoomSyncFrame = null;
   const menuScrollTops = new Map();
-  const POINTER_GRACE_PX = 10;
-  const EDGE_REOPEN_PX = 10;
 
-  function setThemeVars(theme) {
-    setVar("--hoverbar-bg", theme.background);
-    setVar("--hoverbar-fg", theme.foreground);
-    setVar("--hoverbar-border", theme.border);
-    setVar("--hoverbar-shadow", theme.shadow);
-    host.style.setProperty("color-scheme", theme.mode || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
-  }
-
-  function setSettingsVars(settings) {
-    setShellVar("--hoverbar-folder-color", settings.folderColor);
-    setShellVar("--hoverbar-icon-size", iconSizeForPreset(settings.iconSizePreset));
-    setShellVar(
-      "--hoverbar-menu-icon-size",
-      settings.resizeFolderMenuIcons ? iconSizeForPreset(settings.iconSizePreset) : iconSizeForPreset("default")
-    );
-  }
-
-  function setZoomVars(zoom, resetBaseline = true) {
-    const normalizedZoom = typeof zoom === "number" && zoom > 0 ? zoom : 1;
-    if (resetBaseline && window.devicePixelRatio > 0) {
-      baseDevicePixelRatio = window.devicePixelRatio / normalizedZoom;
-    }
-    layoutScale = 1 / normalizedZoom;
-    shell.style.setProperty("--hoverbar-zoom-scale", String(layoutScale));
-  }
-
-  function syncZoomFromDevicePixelRatio() {
-    if (!baseDevicePixelRatio || window.devicePixelRatio <= 0) {
-      return;
-    }
-
-    setZoomVars(window.devicePixelRatio / baseDevicePixelRatio, false);
-    renderPopups();
-  }
-
-  function scheduleLocalZoomSync() {
-    window.cancelAnimationFrame(zoomSyncFrame);
-    zoomSyncFrame = window.requestAnimationFrame(() => {
-      zoomSyncFrame = null;
-      syncZoomFromDevicePixelRatio();
-    });
-  }
-
-  function setVar(name, value) {
+  function setHostVar(name, value) {
     if (value) {
       host.style.setProperty(name, value);
     } else {
@@ -150,67 +50,80 @@ async function initHoverbar() {
     }
   }
 
-  function closeMenus() {
-    if (alwaysVisible) {
-      return;
+  function setThemeVars(theme, settings) {
+    setHostVar("--hoverbar-bg-base", theme?.background || null);
+    setHostVar("--hoverbar-fg", theme?.foreground || null);
+    setHostVar("--hoverbar-border", theme?.border || null);
+    setHostVar("--hoverbar-shadow", theme?.shadow || null);
+
+    if (settings) {
+      setShellVar("--hoverbar-bg-opacity", `${settings.barOpacity ?? 78}%`);
+      setShellVar("--hoverbar-blur", `${settings.barBlur ?? 18}px`);
+      setShellVar("--hoverbar-folder-color", settings.folderColor || null);
+      setShellVar("--hoverbar-icon-size", iconSizeForPreset(settings.iconSizePreset));
+      setShellVar(
+        "--hoverbar-menu-icon-size",
+        settings.resizeFolderMenuIcons
+          ? iconSizeForPreset(settings.iconSizePreset)
+          : iconSizeForPreset("default")
+      );
+      setShellVar("--hoverbar-trigger-size", `${settings.triggerSizePx ?? 10}px`);
     }
 
-    window.clearTimeout(closeTimer);
-    closeTimer = null;
-
-    if (openMenuPath.length === 0) {
-      return;
-    }
-
-    openMenuPath = [];
-    syncOpenMenuState();
+    const colorScheme =
+      theme?.mode ||
+      (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    host.style.setProperty("color-scheme", colorScheme);
   }
 
-  function toggleMenu(pathKey) {
-    cancelClose();
-    setOpenMenuPath(openMenuPath.includes(pathKey) ? [] : buildPathChain(pathKey));
+  function setZoom(zoom) {
+    const normalizedZoom = typeof zoom === "number" && zoom > 0 ? zoom : 1;
+    layoutScale = 1 / normalizedZoom;
+    shell.style.setProperty("--hoverbar-zoom-scale", String(layoutScale));
   }
 
-  function setMenu(pathKey) {
-    cancelClose();
-    setOpenMenuPath(buildPathChain(pathKey));
+  function syncZoomFromBrowser() {
+    browser.runtime
+      .sendMessage({ type: "hoverbar:get-zoom" })
+      .then((response) => {
+        if (typeof response?.zoom === "number" && response.zoom > 0) {
+          setZoom(response.zoom);
+          renderPopups();
+        }
+      })
+      .catch(() => {});
   }
 
-  function scheduleClose() {
-    if (alwaysVisible || draggedItem) {
-      return;
-    }
-
-    window.clearTimeout(closeTimer);
-    closeTimer = window.setTimeout(() => {
-      const active = root.activeElement;
-      if (active && root.contains(active)) {
-        return;
+  function scheduleResizeSync() {
+    window.cancelAnimationFrame(zoomSyncFrame);
+    zoomSyncFrame = window.requestAnimationFrame(() => {
+      zoomSyncFrame = null;
+      const currentDpr = window.devicePixelRatio || 1;
+      if (currentDpr !== lastDevicePixelRatio) {
+        lastDevicePixelRatio = currentDpr;
+        syncZoomFromBrowser();
       }
-
-      closeMenus();
-    }, 320);
+      renderPopups();
+    });
   }
 
-  function cancelClose() {
-    window.clearTimeout(closeTimer);
-    closeTimer = null;
+  function currentBarPosition() {
+    return state?.settings?.barPosition || "top";
+  }
+
+  function isSidePosition() {
+    return ["left", "right"].includes(currentBarPosition());
+  }
+
+  function supportsSeparators() {
+    return Boolean(state?.capabilities?.separators);
+  }
+
+  function canBookmarkCurrentPage() {
+    return mode === "overlay" && /^https?:$/.test(window.location.protocol);
   }
 
   function setOpenMenuPath(nextPath) {
-    const normalized = nextPath ?? [];
-    if (
-      normalized.length === openMenuPath.length &&
-      normalized.every((value, index) => value === openMenuPath[index])
-    ) {
-      return;
-    }
-
-    openMenuPath = normalized;
-    syncOpenMenuState();
-  }
-
-  function setOpenMenuPathForDrag(nextPath) {
     const normalized = nextPath ?? [];
     if (
       normalized.length === openMenuPath.length &&
@@ -228,57 +141,61 @@ async function initHoverbar() {
     for (const button of root.querySelectorAll("[data-path-key]")) {
       button.setAttribute("aria-expanded", String(openMenuPath.includes(button.dataset.pathKey)));
     }
+    onMenuPathChange?.(openMenuPath);
     renderPopups();
   }
 
-  function setHoverVisible(nextVisible) {
-    if (alwaysVisible) {
-      hoverVisible = true;
-      shell.classList.add("grace-open");
+  function closeMenus() {
+    if (mode === "overlay" && alwaysVisible) {
       return;
     }
 
-    window.clearTimeout(hoverTimer);
-    hoverTimer = null;
+    window.clearTimeout(closeTimer);
+    closeTimer = null;
 
-    if (hoverSuppressed && nextVisible) {
+    if (openMenuPath.length === 0) {
       return;
     }
 
-    if (hoverVisible === nextVisible) {
-      return;
-    }
-
-    hoverVisible = nextVisible;
-    shell.classList.toggle("grace-open", hoverVisible);
+    openMenuPath = [];
+    syncOpenMenuState();
   }
 
-  function scheduleHoverHide() {
-    if (alwaysVisible || draggedItem) {
-      return;
-    }
-
-    chromeHoverHold = false;
-    window.clearTimeout(hoverTimer);
-    hoverTimer = window.setTimeout(() => {
-      hoverVisible = false;
-      shell.classList.remove("grace-open");
-    }, 360);
-  }
-
-  function holdHoverForBrowserChrome() {
-    if (alwaysVisible) {
-      return;
-    }
-
-    chromeHoverHold = true;
+  function toggleMenu(pathKey, parentPath = null) {
     cancelClose();
-    window.clearTimeout(hoverTimer);
-    setHoverVisible(true);
+    if (openMenuPath.includes(pathKey)) {
+      setOpenMenuPath(parentPath ? buildPathChain(parentPath) : []);
+    } else {
+      setOpenMenuPath(buildPathChain(pathKey));
+    }
   }
 
-  function didLeaveTowardBrowserChrome(event) {
-    return currentBarPosition() === "top" && !event.relatedTarget && event.clientY <= EDGE_REOPEN_PX;
+  function setMenu(pathKey) {
+    cancelClose();
+    setOpenMenuPath(buildPathChain(pathKey));
+  }
+
+  function cancelClose() {
+    window.clearTimeout(closeTimer);
+    closeTimer = null;
+  }
+
+  function scheduleClose() {
+    if ((mode === "overlay" && alwaysVisible) || draggedItem) {
+      return;
+    }
+
+    window.clearTimeout(closeTimer);
+    closeTimer = window.setTimeout(() => {
+      if (mode === "overlay") {
+        const active = root.activeElement;
+        if (active && root.contains(active)) {
+          return;
+        }
+      }
+
+      closeMenus();
+    }, 320);
   }
 
   function render() {
@@ -286,6 +203,19 @@ async function initHoverbar() {
       return;
     }
 
+    if (mode === "newtab" && !state.settings.showNewtabBar) {
+      shell.hidden = true;
+      itemsContainer.replaceChildren();
+      anchorMap = new Map();
+      itemMap = new Map();
+      openMenuPath = [];
+      hideContextMenu();
+      hideDialog();
+      renderPopups();
+      return;
+    }
+
+    shell.hidden = false;
     anchorMap = new Map();
     itemMap = buildItemMap(state.items);
     shell.classList.toggle("show-names", Boolean(state.settings.showNames));
@@ -298,9 +228,6 @@ async function initHoverbar() {
     shell.classList.toggle("spacing-compact", state.settings.spacingPreset === "compact");
     shell.classList.toggle("spacing-comfortable", state.settings.spacingPreset === "comfortable");
     shell.classList.toggle("menus-open", openMenuPath.length > 0);
-    shell.classList.toggle("always-visible", alwaysVisible);
-    shell.classList.toggle("grace-open", hoverVisible);
-    shell.classList.toggle("suppress-open", hoverSuppressed);
     itemsContainer.replaceChildren(...state.items.map((item, index) => renderItem(item, `${index}`)));
     renderPopups();
   }
@@ -338,7 +265,6 @@ async function initHoverbar() {
     bindItemInteractions(button, item);
 
     wrapper.append(button);
-
     return wrapper;
   }
 
@@ -373,7 +299,7 @@ async function initHoverbar() {
         button.addEventListener("click", (event) => {
           event.preventDefault();
           event.stopPropagation();
-          toggleMenu(pathKey);
+          toggleMenu(pathKey, parentPath);
         });
         bindItemInteractions(button, child);
         row.append(button);
@@ -411,8 +337,8 @@ async function initHoverbar() {
       bindMenuInteractions(menu);
     }
 
-    if (editDialog) {
-      popupLayer.append(editDialog);
+    if (activeDialog) {
+      popupLayer.append(activeDialog);
     }
   }
 
@@ -436,7 +362,9 @@ async function initHoverbar() {
     const spaceAbove = rect.top - viewportPadding;
     const viewportMaxHeight = Math.max(80, viewportHeight - viewportPadding * 2);
     const opensSideways = nested || position === "left" || position === "right";
-    const opensUp = !nested && (position === "bottom" || (position === "top" && menuRect.height > spaceBelow && spaceAbove > spaceBelow));
+    const opensUp =
+      !nested &&
+      (position === "bottom" || (position === "top" && menuRect.height > spaceBelow && spaceAbove > spaceBelow));
     const availableHeight = opensSideways
       ? viewportMaxHeight
       : Math.max(0, opensUp ? rect.top - viewportPadding - gap : viewportHeight - rect.bottom - viewportPadding - gap);
@@ -460,7 +388,10 @@ async function initHoverbar() {
     }
 
     if (left + menuRect.width > viewportWidth - viewportPadding) {
-      left = nested || position === "left" ? rect.left - menuRect.width - gap : viewportWidth - menuRect.width - viewportPadding;
+      left =
+        nested || position === "left"
+          ? rect.left - menuRect.width - gap
+          : viewportWidth - menuRect.width - viewportPadding;
     }
 
     if (left < viewportPadding) {
@@ -493,6 +424,9 @@ async function initHoverbar() {
       }
     });
     menu.addEventListener("mouseenter", cancelClose);
+    menu.addEventListener("pointermove", (event) => {
+      syncPathToPointerTarget(event.target);
+    });
     menu.addEventListener(
       "wheel",
       (event) => {
@@ -533,31 +467,52 @@ async function initHoverbar() {
     anchor.title = item.title;
     setItemDataset(anchor, item);
     anchor.append(buildIcon(item), buildLabel(item.title, inMenu));
+
     const closeAfterActivation = () => {
-      closeMenus();
-      suppressHoverUntilEdgeReentry();
+      setOpenMenuPath([]);
+      onBookmarkActivated?.();
     };
+
+    const isRestrictedScheme = !/^https?:\/\//i.test(item.url || "");
+
     anchor.addEventListener("click", (event) => {
-      if (state?.settings?.bookmarkOpenBehavior === "new-tab" && isPlainPrimaryClick(event)) {
-        event.preventDefault();
-        openItem(item, "tab");
-        return;
+      if (isPlainPrimaryClick(event)) {
+        if (state?.settings?.bookmarkOpenBehavior === "new-tab") {
+          event.preventDefault();
+          openItem(item, "tab");
+          return;
+        }
+
+        if (isRestrictedScheme) {
+          event.preventDefault();
+          openItem(item, "current");
+          return;
+        }
       }
 
       closeAfterActivation();
     });
+
     anchor.addEventListener("auxclick", (event) => {
       if (event.button === 1) {
+        if (isRestrictedScheme) {
+          event.preventDefault();
+          openItem(item, "tab");
+          return;
+        }
         closeAfterActivation();
       }
     });
+
     bindItemInteractions(anchor, item);
     return anchor;
   }
 
   function createBookmarkSeparator(item, inMenu = false) {
     const separator = document.createElement("div");
-    separator.className = inMenu ? "hoverbar-bookmark-separator hoverbar-menu-bookmark-separator" : "hoverbar-bookmark-separator";
+    separator.className = inMenu
+      ? "hoverbar-bookmark-separator hoverbar-menu-bookmark-separator"
+      : "hoverbar-bookmark-separator";
     separator.setAttribute("role", "separator");
     separator.setAttribute("aria-orientation", inMenu ? "horizontal" : "vertical");
     separator.title = "Divider";
@@ -585,6 +540,9 @@ async function initHoverbar() {
       event.dataTransfer.effectAllowed = "move";
       event.dataTransfer.clearData();
       event.dataTransfer.setData("application/x-hoverbar-bookmark-id", item.id);
+      if (mode === "newtab") {
+        event.dataTransfer.setData("text/plain", item.url || item.title);
+      }
       element.classList.add("is-dragging");
     });
     element.addEventListener("dragend", () => {
@@ -652,7 +610,7 @@ async function initHoverbar() {
 
       const pathKey = findPathById(item.id);
       if (pathKey) {
-        setOpenMenuPathForDrag(buildPathChain(pathKey));
+        setOpenMenuPath(buildPathChain(pathKey));
       }
       dragOpenTimer = null;
     }, 220);
@@ -750,14 +708,12 @@ async function initHoverbar() {
     const horizontal = !event.currentTarget.closest(".hoverbar-menu") && !isSidePosition();
     const coordinate = horizontal ? event.clientX - rect.left : event.clientY - rect.top;
     const size = horizontal ? rect.width : rect.height;
-    const beforeEdge = size * 0.28;
-    const afterEdge = size * 0.72;
 
-    if (coordinate < beforeEdge) {
+    if (coordinate < size * 0.28) {
       return "before";
     }
 
-    if (coordinate > afterEdge) {
+    if (coordinate > size * 0.72) {
       return "after";
     }
 
@@ -802,17 +758,9 @@ async function initHoverbar() {
       payload: {
         id: draggedItem.id,
         parentId: target.parentId,
-        index: destinationIndex(target, operation)
+        index: destinationIndex(draggedItem, target, operation)
       }
     });
-  }
-
-  function destinationIndex(target, operation) {
-    let index = target.index + (operation === "after" ? 1 : 0);
-    if (draggedItem.parentId === target.parentId && Number.isInteger(draggedItem.index) && draggedItem.index < target.index) {
-      index -= 1;
-    }
-    return Math.max(0, index);
   }
 
   function showContextMenu(item, clientX, clientY) {
@@ -820,37 +768,84 @@ async function initHoverbar() {
       return;
     }
 
-    contextMenu.replaceChildren();
-    if (item.type === "bookmark") {
-      contextMenu.append(
+    const canDivider = supportsSeparators();
+    const canBookmarkPage = canBookmarkCurrentPage();
+    const entries = [];
+
+    if (!item) {
+      // Context menu on empty bar background
+      if (canBookmarkPage) {
+        entries.push(createContextAction("Bookmark Current Page", () => bookmarkCurrentPage(state?.toolbarRootId)));
+      }
+      entries.push(createContextAction("New Folder…", () => showCreateFolderDialog(state?.toolbarRootId)));
+    } else if (item.type === "bookmark") {
+      entries.push(
         createContextAction("Open in New Tab", () => openItem(item, "tab")),
         createContextAction("Open in New Window", () => openItem(item, "window")),
         createContextSeparator(),
-        createContextAction("Edit Bookmark", () => editItem(item)),
+        createContextAction("Edit Bookmark", () => showEditDialog(item)),
+        createContextSeparator()
+      );
+      if (canBookmarkPage) {
+        entries.push(
+          createContextAction("Bookmark Current Page Here", () =>
+            bookmarkCurrentPage(item.parentId, Number.isInteger(item.index) ? item.index + 1 : undefined)
+          )
+        );
+      }
+      entries.push(
+        createContextAction("New Folder Here…", () =>
+          showCreateFolderDialog(item.parentId, Number.isInteger(item.index) ? item.index + 1 : undefined)
+        )
+      );
+      if (canDivider) {
+        entries.push(
+          createContextSeparator(),
+          createContextAction("Add Divider Before", () => addSeparatorNear(item, "before")),
+          createContextAction("Add Divider After", () => addSeparatorNear(item, "after"))
+        );
+      }
+      entries.push(
         createContextSeparator(),
-        createContextAction("Add Divider Before", () => addSeparatorNear(item, "before")),
-        createContextAction("Add Divider After", () => addSeparatorNear(item, "after")),
-        createContextSeparator(),
-        createContextAction("Delete Bookmark", () => removeItem(item))
+        createContextAction("Delete Bookmark", () => showDeleteConfirmDialog(item))
       );
     } else if (item.type === "folder") {
-      contextMenu.append(
-        createContextAction("Edit Folder", () => editItem(item)),
+      entries.push(
+        createContextAction("Edit Folder", () => showEditDialog(item)),
+        createContextSeparator()
+      );
+      if (canBookmarkPage) {
+        entries.push(
+          createContextAction("Bookmark Current Page Inside", () => bookmarkCurrentPage(item.id))
+        );
+      }
+      entries.push(
+        createContextAction("New Folder Inside…", () => showCreateFolderDialog(item.id))
+      );
+      if (canDivider) {
+        entries.push(
+          createContextSeparator(),
+          createContextAction("Add Divider Before", () => addSeparatorNear(item, "before")),
+          createContextAction("Add Divider After", () => addSeparatorNear(item, "after")),
+          createContextAction("Add Divider Inside", () => addSeparatorInside(item))
+        );
+      }
+      entries.push(
         createContextSeparator(),
-        createContextAction("Add Divider Before", () => addSeparatorNear(item, "before")),
-        createContextAction("Add Divider After", () => addSeparatorNear(item, "after")),
-        createContextAction("Add Divider Inside", () => addSeparatorInside(item)),
-        createContextSeparator(),
-        createContextAction("Delete Folder", () => removeItem(item))
+        createContextAction("Delete Folder", () => showDeleteConfirmDialog(item))
       );
     } else {
-      contextMenu.append(
-        createContextAction("Add Divider Before", () => addSeparatorNear(item, "before")),
-        createContextAction("Add Divider After", () => addSeparatorNear(item, "after")),
-        createContextSeparator(),
-        createContextAction("Delete Divider", () => removeItem(item))
-      );
+      if (canDivider) {
+        entries.push(
+          createContextAction("Add Divider Before", () => addSeparatorNear(item, "before")),
+          createContextAction("Add Divider After", () => addSeparatorNear(item, "after")),
+          createContextSeparator()
+        );
+      }
+      entries.push(createContextAction("Delete Divider", () => showDeleteConfirmDialog(item)));
     }
+
+    contextMenu.replaceChildren(...entries);
     contextMenu.hidden = false;
     contextMenu.style.left = "0px";
     contextMenu.style.top = "0px";
@@ -882,41 +877,79 @@ async function initHoverbar() {
     return separator;
   }
 
-  function createEditField(classPrefix, labelText, name, options = {}) {
+  function hideContextMenu() {
+    if (contextMenu) {
+      contextMenu.hidden = true;
+    }
+  }
+
+  function createDialogField(labelText, name, opts = {}) {
     const label = document.createElement("label");
-    label.className = `${classPrefix}-edit-field`;
+    label.className = "hoverbar-edit-field";
 
     const labelContent = document.createElement("span");
     labelContent.textContent = labelText;
 
     const input = document.createElement("input");
-    input.className = `${classPrefix}-edit-input`;
+    input.className = "hoverbar-edit-input";
     input.name = name;
     input.type = "text";
     input.spellcheck = false;
-    input.required = Boolean(options.required);
+    input.required = Boolean(opts.required);
+    if (opts.placeholder) {
+      input.placeholder = opts.placeholder;
+    }
 
     label.append(labelContent, input);
     return label;
   }
 
-  function createEditButton(classPrefix, label, type, options = {}) {
+  function createDialogButton(label, type, opts = {}) {
     const button = document.createElement("button");
-    button.className = `${classPrefix}-edit-button${
-      options.primary ? ` ${classPrefix}-edit-primary` : ""
-    }`;
+    const extraClass = opts.danger
+      ? " hoverbar-edit-danger"
+      : opts.primary
+        ? " hoverbar-edit-primary"
+        : "";
+    button.className = `hoverbar-edit-button${extraClass}`;
     button.type = type;
     button.textContent = label;
-    if (options.action) {
-      button.dataset.action = options.action;
+    if (opts.action) {
+      button.dataset.action = opts.action;
     }
     return button;
   }
 
-  function hideContextMenu() {
-    if (contextMenu) {
-      contextMenu.hidden = true;
+  function mountDialog(dialog) {
+    hideDialog();
+    setOpenMenuPath([]);
+    activeDialog = dialog;
+    popupLayer.append(activeDialog);
+    const rect = activeDialog.getBoundingClientRect();
+    setLayerPosition(
+      activeDialog,
+      (document.documentElement.clientWidth - rect.width) / 2,
+      Math.max(12, (document.documentElement.clientHeight - rect.height) / 2)
+    );
+  }
+
+  function hideDialog() {
+    activeDialog?.remove();
+    activeDialog = null;
+  }
+
+  function showDialogError(message) {
+    if (!activeDialog) {
+      return;
     }
+
+    let error = activeDialog.querySelector(".hoverbar-edit-error");
+    if (!error) {
+      error = document.createElement("p");
+      error.className = "hoverbar-edit-error";
+      activeDialog.querySelector(".hoverbar-edit-actions")?.before(error);
+    }
+    error.textContent = message;
   }
 
   function showEditDialog(item) {
@@ -924,121 +957,182 @@ async function initHoverbar() {
       return;
     }
 
-    hideEditDialog();
-    closeMenus();
+    const form = document.createElement("form");
+    form.className = "hoverbar-edit-dialog";
 
-    editDialog = document.createElement("form");
-    editDialog.className = "hoverbar-edit-dialog";
-
-    const titleField = createEditField("hoverbar", "Name", "title");
+    const titleField = createDialogField("Name", "title");
     const actions = document.createElement("div");
     actions.className = "hoverbar-edit-actions";
     actions.append(
-      createEditButton("hoverbar", "Cancel", "button", { action: "cancel" }),
-      createEditButton("hoverbar", "Save", "submit", { primary: true })
+      createDialogButton("Cancel", "button", { action: "cancel" }),
+      createDialogButton("Save", "submit", { primary: true })
     );
 
-    editDialog.append(titleField);
+    form.append(titleField);
     if (item.type === "bookmark") {
-      editDialog.append(
-        createEditField("hoverbar", "URL", "url", { required: true })
-      );
+      form.append(createDialogField("URL", "url", { required: true }));
     }
-    editDialog.append(actions);
+    form.append(actions);
 
-    editDialog.elements.title.value = item.title || "";
+    form.elements.title.value = item.title || "";
     if (item.type === "bookmark") {
-      editDialog.elements.url.value = item.url || "";
+      form.elements.url.value = item.url || "";
     }
 
-    editDialog.addEventListener("click", (event) => {
+    form.addEventListener("click", (event) => {
       if (event.target?.dataset?.action === "cancel") {
-        hideEditDialog();
+        hideDialog();
       }
     });
 
-    editDialog.addEventListener("submit", (event) => {
+    form.addEventListener("submit", (event) => {
       event.preventDefault();
       const payload = {
         id: item.id,
-        title: editDialog.elements.title.value
+        title: form.elements.title.value
       };
 
       if (item.type === "bookmark") {
-        const url = editDialog.elements.url.value.trim();
+        const url = form.elements.url.value.trim();
         if (!url) {
-          editDialog.elements.url.focus();
+          form.elements.url.focus();
           return;
         }
         payload.url = url;
       }
 
-      browser.runtime.sendMessage({
-        type: "hoverbar:update-bookmark",
-        payload
-      }).then((response) => {
-        if (!response?.ok) {
-          showEditError("Could not save changes.");
-          return;
-        }
-        hideEditDialog();
-        closeMenus();
-      }).catch((error) => {
-        console.warn("Hoverbar bookmark update failed", error);
-        showEditError("Could not save changes.");
-      });
+      browser.runtime
+        .sendMessage({
+          type: "hoverbar:update-bookmark",
+          payload
+        })
+        .then((response) => {
+          if (!response?.ok) {
+            showDialogError("Could not save changes.");
+            return;
+          }
+          hideDialog();
+          setOpenMenuPath([]);
+        })
+        .catch((error) => {
+          console.warn("Hoverbar bookmark update failed", error);
+          showDialogError("Could not save changes.");
+        });
     });
 
-    popupLayer.append(editDialog);
-    const rect = editDialog.getBoundingClientRect();
-    setLayerPosition(
-      editDialog,
-      (document.documentElement.clientWidth - rect.width) / 2,
-      Math.max(12, (document.documentElement.clientHeight - rect.height) / 2)
+    mountDialog(form);
+    form.elements.title.focus();
+    form.elements.title.select();
+  }
+
+  function showCreateFolderDialog(parentId, index = undefined) {
+    if (!popupLayer || !parentId) {
+      return;
+    }
+
+    const form = document.createElement("form");
+    form.className = "hoverbar-edit-dialog";
+
+    const titleField = createDialogField("Folder Name", "title", {
+      required: true,
+      placeholder: "New Folder"
+    });
+    const actions = document.createElement("div");
+    actions.className = "hoverbar-edit-actions";
+    actions.append(
+      createDialogButton("Cancel", "button", { action: "cancel" }),
+      createDialogButton("Create", "submit", { primary: true })
     );
-    editDialog.elements.title.focus();
-    editDialog.elements.title.select();
+
+    form.append(titleField, actions);
+
+    form.addEventListener("click", (event) => {
+      if (event.target?.dataset?.action === "cancel") {
+        hideDialog();
+      }
+    });
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const title = form.elements.title.value.trim();
+      if (!title) {
+        form.elements.title.focus();
+        return;
+      }
+
+      browser.runtime
+        .sendMessage({
+          type: "hoverbar:create-folder",
+          payload: { parentId, index, title }
+        })
+        .then((response) => {
+          if (!response?.ok) {
+            showDialogError("Could not create folder.");
+            return;
+          }
+          hideDialog();
+        })
+        .catch((error) => {
+          console.warn("Hoverbar folder create failed", error);
+          showDialogError("Could not create folder.");
+        });
+    });
+
+    mountDialog(form);
+    form.elements.title.focus();
   }
 
-  function hideEditDialog() {
-    editDialog?.remove();
-    editDialog = null;
-  }
-
-  function showEditError(message) {
-    if (!editDialog) {
+  function showDeleteConfirmDialog(item) {
+    if (!popupLayer) {
       return;
     }
 
-    let error = editDialog.querySelector(".hoverbar-edit-error");
-    if (!error) {
-      error = document.createElement("p");
-      error.className = "hoverbar-edit-error";
-      editDialog.querySelector(".hoverbar-edit-actions")?.before(error);
-    }
-    error.textContent = message;
-  }
+    const form = document.createElement("form");
+    form.className = "hoverbar-edit-dialog";
 
-  function resetTransientState() {
-    if (alwaysVisible) {
-      return;
-    }
+    const message = document.createElement("p");
+    message.className = "hoverbar-dialog-message";
+    message.textContent =
+      item.type === "separator"
+        ? "Delete this divider?"
+        : `Delete ${item.type === "folder" ? "folder" : "bookmark"} "${item.title}"?`;
 
-    window.clearTimeout(closeTimer);
-    window.clearTimeout(hoverTimer);
-    cancelDragOpen();
-    closeTimer = null;
-    hoverTimer = null;
-    draggedItem = null;
-    openMenuPath = [];
-    hoverVisible = false;
-    hoverSuppressed = false;
-    chromeHoverHold = false;
-    hideContextMenu();
-    hideEditDialog();
-    clearDropTargets();
-    shell.classList.remove("menus-open", "grace-open", "suppress-open");
-    renderPopups();
+    const actions = document.createElement("div");
+    actions.className = "hoverbar-edit-actions";
+    const cancelBtn = createDialogButton("Cancel", "button", { action: "cancel" });
+    const deleteBtn = createDialogButton("Delete", "submit", { danger: true });
+    actions.append(cancelBtn, deleteBtn);
+
+    form.append(message, actions);
+
+    form.addEventListener("click", (event) => {
+      if (event.target?.dataset?.action === "cancel") {
+        hideDialog();
+      }
+    });
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      browser.runtime
+        .sendMessage({
+          type: "hoverbar:remove-bookmark",
+          payload: {
+            id: item.id,
+            type: item.type
+          }
+        })
+        .then(() => {
+          hideDialog();
+          setOpenMenuPath([]);
+        })
+        .catch((error) => {
+          console.warn("Hoverbar bookmark delete failed", error);
+          showDialogError("Could not delete item.");
+        });
+    });
+
+    mountDialog(form);
+    deleteBtn.focus();
   }
 
   async function openItem(item, where) {
@@ -1053,15 +1147,23 @@ async function initHoverbar() {
         where
       }
     });
-    suppressHoverUntilEdgeReentry();
+    setOpenMenuPath([]);
+    onBookmarkActivated?.();
   }
 
-  async function editItem(item) {
-    showEditDialog(item);
+  async function bookmarkCurrentPage(parentId, index = undefined) {
+    if (!parentId) {
+      return;
+    }
+
+    await browser.runtime.sendMessage({
+      type: "hoverbar:bookmark-current-page",
+      payload: { parentId, index }
+    });
   }
 
   async function addSeparatorNear(item, position) {
-    if (!item.parentId || !Number.isInteger(item.index)) {
+    if (!supportsSeparators() || !item.parentId || !Number.isInteger(item.index)) {
       return;
     }
 
@@ -1075,7 +1177,7 @@ async function initHoverbar() {
   }
 
   async function addSeparatorInside(item) {
-    if (item.type !== "folder") {
+    if (!supportsSeparators() || item.type !== "folder") {
       return;
     }
 
@@ -1089,30 +1191,6 @@ async function initHoverbar() {
     if (pathKey) {
       setOpenMenuPath(buildPathChain(pathKey));
     }
-  }
-
-  async function removeItem(item) {
-    const confirmed = window.confirm(deleteConfirmationText(item));
-    if (!confirmed) {
-      return;
-    }
-
-    await browser.runtime.sendMessage({
-      type: "hoverbar:remove-bookmark",
-      payload: {
-        id: item.id,
-        type: item.type
-      }
-    });
-    closeMenus();
-  }
-
-  function deleteConfirmationText(item) {
-    if (item.type === "separator") {
-      return "Delete this divider?";
-    }
-
-    return `Delete ${item.type === "folder" ? "folder" : "bookmark"} "${item.title}"?`;
   }
 
   function buildIcon(item) {
@@ -1148,7 +1226,11 @@ async function initHoverbar() {
       img.addEventListener("load", () => {
         img.hidden = false;
         fallback.hidden = true;
-        cacheFavicon(item.url, img.currentSrc || img.src);
+        const loadedSrc = img.currentSrc || img.src;
+        // Avoid redundant background round-trips for already-cached data URLs or Chrome _favicon URLs
+        if (loadedSrc && /^https?:\/\//.test(loadedSrc)) {
+          cacheFavicon(item.url, loadedSrc);
+        }
       });
     }
 
@@ -1158,14 +1240,14 @@ async function initHoverbar() {
 
   function buildFolderIconParts(item) {
     const emoji = singleEmoji(item.title);
-    const mode = state?.settings?.folderIconMode || "emoji";
+    const folderMode = state?.settings?.folderIconMode || "emoji";
 
-    if (emoji && mode === "emoji") {
+    if (emoji && folderMode === "emoji") {
       return [createFolderEmoji(emoji)];
     }
 
     const folder = createFolderGlyph();
-    if (emoji && mode === "both") {
+    if (emoji && folderMode === "both") {
       return [folder, createFolderEmoji(emoji, true)];
     }
 
@@ -1230,10 +1312,12 @@ async function initHoverbar() {
   function cacheFavicon(url, href) {
     try {
       const host = new URL(url).host;
-      browser.runtime.sendMessage({
-        type: "hoverbar:cache-favicon",
-        payload: { host, href }
-      }).catch(() => {});
+      browser.runtime
+        .sendMessage({
+          type: "hoverbar:cache-favicon",
+          payload: { host, href }
+        })
+        .catch(() => {});
     } catch {
       // Ignore invalid bookmark URLs.
     }
@@ -1244,6 +1328,11 @@ async function initHoverbar() {
       const parsed = new URL(url);
       if (!/^https?:$/.test(parsed.protocol)) {
         return [];
+      }
+
+      if (state?.capabilities?.chromeFavicon) {
+        const chromeIcon = getChromeFaviconUrl(url, 32);
+        return chromeIcon ? [chromeIcon] : [];
       }
 
       const candidates = [
@@ -1270,35 +1359,6 @@ async function initHoverbar() {
     }
   }
 
-  function singleEmoji(value) {
-    const title = (value || "").trim();
-    if (!title) {
-      return null;
-    }
-
-    const graphemes = typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
-      ? Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(title), (part) => part.segment)
-      : Array.from(title);
-
-    if (graphemes.length !== 1) {
-      return null;
-    }
-
-    return /\p{Extended_Pictographic}/u.test(graphemes[0]) ? graphemes[0] : null;
-  }
-
-  function iconSizeForPreset(value) {
-    if (value === "small") {
-      return "16px";
-    }
-
-    if (value === "large") {
-      return "24px";
-    }
-
-    return "20px";
-  }
-
   function buildPathChain(pathKey) {
     const parts = pathKey.split(".");
     return parts.map((_, index) => parts.slice(0, index + 1).join("."));
@@ -1320,15 +1380,13 @@ async function initHoverbar() {
     return current;
   }
 
-  function remapMenuAnchors(menu) {
-    for (const button of menu.querySelectorAll("[data-path-key]")) {
-      anchorMap.set(button.dataset.pathKey, button);
-    }
-  }
-
   function syncPathToPointerTarget(target) {
+    if (!(target instanceof Element)) {
+      return;
+    }
+
     cancelClose();
-    setHoverVisible(true);
+    onKeepAlive?.();
 
     const folderButton = target.closest(".hoverbar-folder[data-path-key]");
     if (folderButton) {
@@ -1349,7 +1407,7 @@ async function initHoverbar() {
     }
   }
 
-  function isPointInsideHoverbar(clientX, clientY) {
+  function isPointInside(clientX, clientY) {
     if (pointInRect(clientX, clientY, expandRect(shell.getBoundingClientRect(), POINTER_GRACE_PX))) {
       return true;
     }
@@ -1382,27 +1440,6 @@ async function initHoverbar() {
     element.style.top = `${(viewportTop - shellRect.top) / layoutScale}px`;
   }
 
-  function suppressHoverUntilEdgeReentry() {
-    if (alwaysVisible) {
-      return;
-    }
-
-    chromeHoverHold = false;
-    hoverSuppressed = true;
-    setOpenMenuPath([]);
-    setHoverVisible(false);
-    shell.classList.add("suppress-open");
-  }
-
-  function clearHoverSuppression() {
-    if (!hoverSuppressed) {
-      return;
-    }
-
-    hoverSuppressed = false;
-    shell.classList.remove("suppress-open");
-  }
-
   function normalizeWheelDelta(event, itemHeight) {
     const dominantDelta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
 
@@ -1417,51 +1454,29 @@ async function initHoverbar() {
     return dominantDelta;
   }
 
-  function currentBarPosition() {
-    return state?.settings?.barPosition || "top";
-  }
-
-  function isSidePosition() {
-    return ["left", "right"].includes(currentBarPosition());
-  }
-
-  function pointerIsPastReentryEdge(event) {
-    const position = currentBarPosition();
-    if (position === "bottom") {
-      return event.clientY < document.documentElement.clientHeight - EDGE_REOPEN_PX;
-    }
-    if (position === "left") {
-      return event.clientX > EDGE_REOPEN_PX;
-    }
-    if (position === "right") {
-      return event.clientX < document.documentElement.clientWidth - EDGE_REOPEN_PX;
-    }
-    return event.clientY > EDGE_REOPEN_PX;
-  }
-
-  function pointerIsAtReentryEdge(event) {
-    const position = currentBarPosition();
-    if (position === "bottom") {
-      return event.clientY >= document.documentElement.clientHeight - EDGE_REOPEN_PX;
-    }
-    if (position === "left") {
-      return event.clientX <= EDGE_REOPEN_PX;
-    }
-    if (position === "right") {
-      return event.clientX >= document.documentElement.clientWidth - EDGE_REOPEN_PX;
-    }
-    return event.clientY <= EDGE_REOPEN_PX;
-  }
-
   function isPlainPrimaryClick(event) {
     return event.button === 0 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
   }
 
+  // Right-click on empty bar space
+  itemsContainer.addEventListener("contextmenu", (event) => {
+    if (event.target.closest("[data-bookmark-id]")) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    showContextMenu(null, event.clientX, event.clientY);
+  });
+
+  // Global & root interaction bindings
   document.addEventListener("click", (event) => {
     const path = event.composedPath();
-    if (!path.includes(host)) {
+    const inside = mode === "overlay"
+      ? path.includes(host)
+      : path.some((node) => node instanceof Element && node.closest?.(".hoverbar-shell"));
+    if (!inside) {
       hideContextMenu();
-      hideEditDialog();
+      hideDialog();
       closeMenus();
     }
   });
@@ -1470,7 +1485,7 @@ async function initHoverbar() {
     "pointerdown",
     (event) => {
       const path = event.composedPath();
-      if (!path.includes(host)) {
+      if (mode === "overlay" && !path.includes(host)) {
         hideContextMenu();
       }
     },
@@ -1480,11 +1495,12 @@ async function initHoverbar() {
   root.addEventListener(
     "pointerdown",
     (event) => {
-      if (!event.composedPath().includes(contextMenu)) {
+      const path = event.composedPath();
+      if (!path.includes(contextMenu)) {
         hideContextMenu();
       }
-      if (editDialog && !event.composedPath().includes(editDialog)) {
-        hideEditDialog();
+      if (activeDialog && !path.includes(activeDialog)) {
+        hideDialog();
       }
     },
     true
@@ -1492,113 +1508,11 @@ async function initHoverbar() {
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-      hideEditDialog();
+      hideDialog();
       hideContextMenu();
       closeMenus();
     }
   });
-
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      resetTransientState();
-    }
-  });
-
-  window.addEventListener("blur", resetTransientState);
-  window.addEventListener("resize", scheduleLocalZoomSync, { passive: true });
-  window.visualViewport?.addEventListener("resize", scheduleLocalZoomSync, { passive: true });
-  window.addEventListener("pagehide", () => {
-    hostObserver.disconnect();
-    window.cancelAnimationFrame(zoomSyncFrame);
-    resetTransientState();
-  });
-
-  shell.addEventListener("pointerleave", (event) => {
-    const nextTarget = event.relatedTarget;
-    if (nextTarget && root.contains(nextTarget)) {
-      return;
-    }
-
-    if (didLeaveTowardBrowserChrome(event)) {
-      holdHoverForBrowserChrome();
-      return;
-    }
-
-    scheduleClose();
-    scheduleHoverHide();
-  });
-
-  shell.addEventListener("pointerenter", (event) => {
-    if (hoverSuppressed && pointerIsPastReentryEdge(event)) {
-      return;
-    }
-
-    clearHoverSuppression();
-    chromeHoverHold = false;
-    cancelClose();
-    setHoverVisible(true);
-  });
-  shell.addEventListener("pointermove", (event) => {
-    syncPathToPointerTarget(event.target);
-  });
-  popupLayer.addEventListener("pointerenter", () => {
-    cancelClose();
-    setHoverVisible(true);
-  });
-  popupLayer.addEventListener("pointermove", (event) => {
-    syncPathToPointerTarget(event.target);
-  });
-  popupLayer.addEventListener("pointerleave", (event) => {
-    const nextTarget = event.relatedTarget;
-    if (nextTarget && root.contains(nextTarget)) {
-      return;
-    }
-
-    if (didLeaveTowardBrowserChrome(event)) {
-      holdHoverForBrowserChrome();
-      return;
-    }
-
-    scheduleClose();
-    scheduleHoverHide();
-  });
-
-  document.addEventListener(
-    "pointermove",
-    (event) => {
-      if (chromeHoverHold) {
-        if (pointerIsAtReentryEdge(event) || isPointInsideHoverbar(event.clientX, event.clientY)) {
-          cancelClose();
-          setHoverVisible(true);
-          return;
-        }
-
-        chromeHoverHold = false;
-      }
-
-      if (hoverSuppressed) {
-        if (pointerIsAtReentryEdge(event)) {
-          clearHoverSuppression();
-          setHoverVisible(true);
-        }
-        return;
-      }
-
-      if (openMenuPath.length === 0) {
-        return;
-      }
-
-      if (isPointInsideHoverbar(event.clientX, event.clientY)) {
-        cancelClose();
-        setHoverVisible(true);
-        return;
-      }
-
-      scheduleClose();
-      scheduleHoverHide();
-    },
-    true
-  );
 
   document.addEventListener(
     "dragover",
@@ -1606,11 +1520,18 @@ async function initHoverbar() {
       if (!draggedItem) {
         return;
       }
-
       syncDragOpenToPoint(event.clientX, event.clientY);
     },
     true
   );
+
+  shell.addEventListener("pointermove", (event) => {
+    syncPathToPointerTarget(event.target);
+  });
+
+  popupLayer.addEventListener("pointermove", (event) => {
+    syncPathToPointerTarget(event.target);
+  });
 
   scrollContainer.addEventListener(
     "wheel",
@@ -1639,27 +1560,54 @@ async function initHoverbar() {
     { passive: false }
   );
 
-  browser.runtime.onMessage.addListener((message) => {
-    if (message?.type === "hoverbar:zoom") {
-      setZoomVars(message.payload?.zoom);
+  window.addEventListener("resize", scheduleResizeSync, { passive: true });
+  window.visualViewport?.addEventListener("resize", scheduleResizeSync, { passive: true });
+
+  return {
+    setState(nextState) {
+      state = nextState;
+      setThemeVars(state.theme, state.settings);
+      if (typeof state.zoom === "number") {
+        setZoom(state.zoom);
+      }
+      render();
+    },
+    setZoom(zoom) {
+      setZoom(zoom);
       renderPopups();
-      return;
+    },
+    closeMenus,
+    scheduleClose,
+    cancelClose,
+    hideOverlays() {
+      hideContextMenu();
+      hideDialog();
+    },
+    resetTransient() {
+      window.clearTimeout(closeTimer);
+      cancelDragOpen();
+      closeTimer = null;
+      draggedItem = null;
+      openMenuPath = [];
+      hideContextMenu();
+      hideDialog();
+      clearDropTargets();
+      shell.classList.remove("menus-open");
+      renderPopups();
+    },
+    isPointInside,
+    hasOpenMenus() {
+      return openMenuPath.length > 0;
+    },
+    isDragging() {
+      return Boolean(draggedItem);
+    },
+    getBarPosition: currentBarPosition,
+    getSettings() {
+      return state?.settings || null;
+    },
+    destroy() {
+      window.cancelAnimationFrame(zoomSyncFrame);
     }
-
-    if (message?.type !== "hoverbar:update") {
-      return;
-    }
-
-    state = message.payload;
-    setThemeVars(state.theme);
-    setSettingsVars(state.settings);
-    setZoomVars(state.zoom);
-    render();
-  });
-
-  state = await browser.runtime.sendMessage({ type: "hoverbar:get-state" });
-  setThemeVars(state.theme);
-  setSettingsVars(state.settings);
-  setZoomVars(state.zoom);
-  render();
+  };
 }

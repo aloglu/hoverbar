@@ -1,0 +1,88 @@
+@import "../ui/bar.css";
+
+:host {
+  all: initial;
+}
+
+.hoverbar-shell {
+  pointer-events: none;
+}
+
+.hoverbar-hitbox {
+  position: absolute;
+  inset: -8px 0 auto 0;
+  height: calc(var(--hoverbar-trigger-size) + 8px);
+  width: 100%;
+  pointer-events: auto;
+  background: transparent;
+}
+
+.hoverbar-shell.position-bottom .hoverbar-hitbox {
+  inset: auto 0 -8px 0;
+}
+
+.hoverbar-shell.position-left .hoverbar-hitbox {
+  inset: 0 auto 0 -8px;
+  width: calc(var(--hoverbar-trigger-size) + 8px);
+  height: 100%;
+}
+
+.hoverbar-shell.position-right .hoverbar-hitbox {
+  inset: 0 -8px 0 auto;
+  width: calc(var(--hoverbar-trigger-size) + 8px);
+  height: 100%;
+}
+
+.hoverbar-panel {
+  pointer-events: auto;
+  display: flex;
+  width: 100%;
+  padding: 0;
+  transform: translateY(-100%);
+  transition:
+    transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 180ms ease;
+  opacity: 0;
+}
+
+.hoverbar-shell.position-bottom .hoverbar-panel {
+  transform: translateY(100%);
+}
+
+.hoverbar-shell.position-left .hoverbar-panel {
+  width: auto;
+  height: 100%;
+  transform: translateX(-100%);
+}
+
+.hoverbar-shell.position-right .hoverbar-panel {
+  width: auto;
+  height: 100%;
+  transform: translateX(100%);
+}
+
+.hoverbar-shell:not(.has-hover-delay):hover .hoverbar-panel,
+.hoverbar-shell.always-visible .hoverbar-panel,
+.hoverbar-shell.grace-open .hoverbar-panel,
+.hoverbar-shell.menus-open .hoverbar-panel,
+.hoverbar-shell:focus-within .hoverbar-panel {
+  transform: translate(0, 0);
+  opacity: 1;
+}
+
+.hoverbar-shell.suppress-open:not(.always-visible) .hoverbar-panel {
+  transform: translateY(-100%);
+  opacity: 0;
+}
+
+.hoverbar-shell.position-bottom.suppress-open:not(.always-visible) .hoverbar-panel {
+  transform: translateY(100%);
+}
+
+.hoverbar-shell.position-left.suppress-open:not(.always-visible) .hoverbar-panel {
+  transform: translateX(-100%);
+}
+
+.hoverbar-shell.position-right.suppress-open:not(.always-visible) .hoverbar-panel {
+  transform: translateX(100%);
+}

@@ -1,0 +1,238 @@
+import { browser } from "../shared/browser.js";
+import { firstColor, isDark, normalizeHexColor } from "../shared/color.js";
+import {
+  loadSyncedSettings,
+  saveSyncedSettings,
+  SYNC_SETTINGS_DEFAULTS
+} from "../shared/settings.js";
+
+const controls = {
+  showNames: document.getElementById("show-names"),
+  showFolderNames: document.getElementById("show-folder-names"),
+  showNewtabBar: document.getElementById("show-newtab-bar"),
+  folderColorPicker: document.getElementById("folder-color-picker"),
+  folderColorText: document.getElementById("folder-color-text"),
+  folderColorClear: document.getElementById("folder-color-clear"),
+  folderIconMode: document.getElementById("folder-icon-mode"),
+  iconSizePreset: document.getElementById("icon-size-preset"),
+  resizeFolderMenuIcons: document.getElementById("resize-folder-menu-icons"),
+  bookmarkOpenBehavior: document.getElementById("bookmark-open-behavior"),
+  barPosition: document.getElementById("bar-position"),
+  spacingPreset: document.getElementById("spacing-preset"),
+  hoverDelayMs: document.getElementById("hover-delay-ms"),
+  triggerSizePx: document.getElementById("trigger-size-px"),
+  themeMode: document.getElementById("theme-mode"),
+  customBgRow: document.getElementById("custom-bg-row"),
+  customFgRow: document.getElementById("custom-fg-row"),
+  customBgPicker: document.getElementById("custom-bg-picker"),
+  customBgText: document.getElementById("custom-bg-text"),
+  customFgPicker: document.getElementById("custom-fg-picker"),
+  customFgText: document.getElementById("custom-fg-text"),
+  barOpacity: document.getElementById("bar-opacity"),
+  barOpacityValue: document.getElementById("bar-opacity-value"),
+  barBlur: document.getElementById("bar-blur"),
+  barBlurValue: document.getElementById("bar-blur-value")
+};
+
+init().catch((error) => {
+  console.error("Hoverbar options failed to load", error);
+});
+
+if (browser.theme?.onUpdated) {
+  browser.theme.onUpdated.addListener(() => {
+    applyTheme().catch((error) => {
+      console.warn("Hoverbar options theme update failed", error);
+    });
+  });
+}
+
+for (const el of [
+  controls.showNames,
+  controls.showFolderNames,
+  controls.showNewtabBar,
+  controls.folderIconMode,
+  controls.iconSizePreset,
+  controls.resizeFolderMenuIcons,
+  controls.bookmarkOpenBehavior,
+  controls.barPosition,
+  controls.spacingPreset,
+  controls.hoverDelayMs,
+  controls.triggerSizePx
+]) {
+  el.addEventListener("change", () => {
+    save();
+  });
+}
+
+controls.themeMode.addEventListener("change", () => {
+  updateCustomColorVisibility();
+  save();
+});
+
+// Folder color picker <-> hex input + clear
+controls.folderColorPicker.addEventListener("input", () => {
+  const hex = controls.folderColorPicker.value.toUpperCase();
+  controls.folderColorText.value = hex;
+  controls.folderColorClear.hidden = false;
+  save();
+});
+
+controls.folderColorText.addEventListener("input", () => {
+  if (!controls.folderColorText.value.trim()) {
+    controls.folderColorClear.hidden = true;
+    save();
+    return;
+  }
+
+  const normalized = normalizeHexColor(controls.folderColorText.value);
+  if (!normalized) {
+    return;
+  }
+
+  controls.folderColorText.value = normalized.toUpperCase();
+  controls.folderColorPicker.value = normalized.toLowerCase();
+  controls.folderColorClear.hidden = false;
+  save();
+});
+
+controls.folderColorClear.addEventListener("click", () => {
+  controls.folderColorText.value = "";
+  controls.folderColorPicker.value = "#d0a21b";
+  controls.folderColorClear.hidden = true;
+  save();
+});
+
+// Custom background color picker <-> hex input
+controls.customBgPicker.addEventListener("input", () => {
+  controls.customBgText.value = controls.customBgPicker.value.toUpperCase();
+  save();
+});
+
+controls.customBgText.addEventListener("input", () => {
+  const normalized = normalizeHexColor(controls.customBgText.value);
+  if (!normalized) {
+    return;
+  }
+  controls.customBgText.value = normalized.toUpperCase();
+  controls.customBgPicker.value = normalized.toLowerCase();
+  save();
+});
+
+// Custom text color picker <-> hex input
+controls.customFgPicker.addEventListener("input", () => {
+  controls.customFgText.value = controls.customFgPicker.value.toUpperCase();
+  save();
+});
+
+controls.customFgText.addEventListener("input", () => {
+  const normalized = normalizeHexColor(controls.customFgText.value);
+  if (!normalized) {
+    return;
+  }
+  controls.customFgText.value = normalized.toUpperCase();
+  controls.customFgPicker.value = normalized.toLowerCase();
+  save();
+});
+
+// Opacity & Blur sliders
+controls.barOpacity.addEventListener("input", () => {
+  controls.barOpacityValue.textContent = `${controls.barOpacity.value}%`;
+  save();
+});
+
+controls.barBlur.addEventListener("input", () => {
+  controls.barBlurValue.textContent = `${controls.barBlur.value}px`;
+  save();
+});
+
+function updateCustomColorVisibility() {
+  const isCustom = controls.themeMode.value === "custom";
+  controls.customBgRow.hidden = !isCustom;
+  controls.customFgRow.hidden = !isCustom;
+}
+
+async function init() {
+  const [settings] = await Promise.all([
+    loadSyncedSettings(browser),
+    applyTheme()
+  ]);
+
+  controls.showNames.checked = settings.showNames;
+  controls.showFolderNames.checked = settings.showFolderNames;
+  controls.showNewtabBar.checked = settings.showNewtabBar;
+
+  controls.folderColorText.value = settings.folderColor ? settings.folderColor.toUpperCase() : "";
+  controls.folderColorPicker.value = settings.folderColor ? settings.folderColor.toLowerCase() : "#d0a21b";
+  controls.folderColorClear.hidden = !settings.folderColor;
+
+  controls.folderIconMode.value = settings.folderIconMode;
+  controls.iconSizePreset.value = settings.iconSizePreset;
+  controls.resizeFolderMenuIcons.checked = settings.resizeFolderMenuIcons;
+  controls.bookmarkOpenBehavior.value = settings.bookmarkOpenBehavior;
+  controls.barPosition.value = settings.barPosition;
+  controls.spacingPreset.value = settings.spacingPreset;
+  controls.hoverDelayMs.value = String(settings.hoverDelayMs);
+  controls.triggerSizePx.value = String(settings.triggerSizePx);
+
+  controls.themeMode.value = settings.themeMode;
+  controls.customBgText.value = settings.customBgColor.toUpperCase();
+  controls.customBgPicker.value = settings.customBgColor.toLowerCase();
+  controls.customFgText.value = settings.customFgColor.toUpperCase();
+  controls.customFgPicker.value = settings.customFgColor.toLowerCase();
+  updateCustomColorVisibility();
+
+  controls.barOpacity.value = String(settings.barOpacity);
+  controls.barOpacityValue.textContent = `${settings.barOpacity}%`;
+  controls.barBlur.value = String(settings.barBlur);
+  controls.barBlurValue.textContent = `${settings.barBlur}px`;
+}
+
+async function save() {
+  await saveSyncedSettings(browser, {
+    showNames: controls.showNames.checked,
+    showFolderNames: controls.showFolderNames.checked,
+    showNewtabBar: controls.showNewtabBar.checked,
+    folderColor: normalizeHexColor(controls.folderColorText.value),
+    folderIconMode: controls.folderIconMode.value,
+    iconSizePreset: controls.iconSizePreset.value,
+    resizeFolderMenuIcons: controls.resizeFolderMenuIcons.checked,
+    bookmarkOpenBehavior: controls.bookmarkOpenBehavior.value,
+    barPosition: controls.barPosition.value,
+    spacingPreset: controls.spacingPreset.value,
+    hoverDelayMs: Number(controls.hoverDelayMs.value),
+    triggerSizePx: Number(controls.triggerSizePx.value),
+    themeMode: controls.themeMode.value,
+    customBgColor: normalizeHexColor(controls.customBgText.value) || SYNC_SETTINGS_DEFAULTS.customBgColor,
+    customFgColor: normalizeHexColor(controls.customFgText.value) || SYNC_SETTINGS_DEFAULTS.customFgColor,
+    barOpacity: Number(controls.barOpacity.value),
+    barBlur: Number(controls.barBlur.value)
+  });
+}
+
+async function applyTheme() {
+  if (!browser.theme?.getCurrent) {
+    return;
+  }
+
+  let theme;
+  try {
+    theme = await browser.theme.getCurrent();
+  } catch (error) {
+    console.warn("Hoverbar options theme load failed", error);
+    return;
+  }
+
+  const root = document.documentElement;
+  const colors = theme?.colors ?? {};
+  const background = firstColor(colors.popup, colors.toolbar, colors.frame);
+  const mode =
+    theme?.properties?.color_scheme ||
+    theme?.properties?.content_color_scheme ||
+    (background ? (isDark(background) ? "dark" : "light") : null);
+
+  if (mode) {
+    root.style.colorScheme = mode;
+  } else {
+    root.style.removeProperty("color-scheme");
+  }
+}

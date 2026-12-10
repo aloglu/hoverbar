@@ -1,20 +1,55 @@
 # Hoverbar
 
-Hoverbar is a Firefox extension that mirrors your Bookmarks Toolbar as a hover-revealed overlay on web pages.
+Hoverbar is a browser extension for **Firefox** and **Chrome** (Chromium-based browsers) that mirrors your Bookmarks Toolbar as a hover-revealed overlay on web pages.
 
 I used to handle this with a custom [`userChrome.css`](https://github.com/aloglu/dotfiles/blob/main/.chezmoitemplates/firefox/userChrome.css), but I created this extension because it cannot create an auto-hiding bookmarks bar that overlays the page instead of pushing it up or down, which was annoying.
 
 ## Features
 
-- Shows your Bookmarks Toolbar on regular web pages.
-- Includes custom Home and New Tab pages with the same bookmark bar.
-- Lets you choose the bar position, icon size, spacing, and whether bookmark names are shown.
-- Supports bookmark folders, dividers, editing, drag-and-drop reordering, and a few opening behavior options.
-- Follows Firefox light/dark and theme colors where available.
+- Shows your Bookmarks Toolbar as a hover-revealed overlay on regular web pages.
+- Includes a custom New Tab page (and Firefox Home page) with the same bookmark bar.
+- Configurable bar position (top, bottom, left, right), hover reveal delay, edge trigger thickness, icon size, spacing, and label visibility.
+- Supports bookmark folders, creating bookmarks/folders directly from the bar, inline editing, drag-and-drop reordering, Firefox dividers, and custom opening behavior.
+- Appearance controls: follow browser/system theme or pick Light, Dark, or Custom colors, plus bar opacity and backdrop blur.
+- Syncs settings across devices via `storage.sync` (with local favicon caching on Firefox and native `_favicon` icons on Chrome).
 
-## Installation
+## Development
 
-You can install it like a regular Firefox extension by clicking [here](https://github.com/aloglu/hoverbar/releases/latest/download/hoverbar.xpi). The file is signed by Mozilla and should work in any modern version of Firefox without additional effort.
+Install dependencies (Node 20+):
+
+```bash
+npm install
+# or: yarn install
+```
+
+Build both targets:
+
+```bash
+npm run build
+```
+
+This outputs unpacked extensions to:
+- `dist/firefox/` — load via `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → select `dist/firefox/manifest.json`.
+- `dist/chrome/` — load via `chrome://extensions` (Developer mode) → **Load unpacked** → select `dist/chrome/`.
+
+Watch mode while developing:
+
+```bash
+npm run dev:firefox
+npm run dev:chrome
+```
+
+Package release archives (`dist/hoverbar-firefox.xpi` and `dist/hoverbar-chrome.zip`):
+
+```bash
+npm run package
+```
+
+Run unit tests:
+
+```bash
+npm test
+```
 
 ## License
 

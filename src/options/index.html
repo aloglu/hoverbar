@@ -68,6 +68,32 @@
 
           <label class="setting-row">
             <span class="setting-copy">
+              <strong>Hover reveal delay</strong>
+            </span>
+            <select id="hover-delay-ms" class="select-input">
+              <option value="0">Instant (0 ms)</option>
+              <option value="100">Short (100 ms)</option>
+              <option value="200">Medium (200 ms)</option>
+              <option value="350">Long (350 ms)</option>
+              <option value="500">Extra long (500 ms)</option>
+            </select>
+          </label>
+
+          <label class="setting-row">
+            <span class="setting-copy">
+              <strong>Edge trigger thickness</strong>
+            </span>
+            <select id="trigger-size-px" class="select-input">
+              <option value="4">Thin (4 px)</option>
+              <option value="8">Slim (8 px)</option>
+              <option value="10">Default (10 px)</option>
+              <option value="16">Wide (16 px)</option>
+              <option value="24">Extra wide (24 px)</option>
+            </select>
+          </label>
+
+          <label class="setting-row">
+            <span class="setting-copy">
               <strong>Show bookmark names</strong>
             </span>
             <input id="show-names" class="switch-input" type="checkbox" role="switch">
@@ -128,10 +154,63 @@
               <strong>Folder icon color</strong>
             </span>
             <span class="color-control">
-              <span id="folder-color-swatch" class="color-swatch" aria-hidden="true"></span>
-              <input id="folder-color-text" class="color-text-input" type="text" placeholder="#D0A21B" aria-label="Folder color hex value" spellcheck="false">
+              <input id="folder-color-picker" class="color-picker-input" type="color" value="#d0a21b" aria-label="Pick folder color">
+              <input id="folder-color-text" class="color-text-input" type="text" placeholder="AUTO" aria-label="Folder color hex value" spellcheck="false">
+              <button id="folder-color-clear" class="clear-button" type="button" title="Reset to default" aria-label="Reset folder color">×</button>
             </span>
           </div>
+
+          <label class="setting-row">
+            <span class="setting-copy">
+              <strong>Appearance</strong>
+            </span>
+            <select id="theme-mode" class="select-input">
+              <option value="auto">Auto (Browser / System)</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+              <option value="custom">Custom</option>
+            </select>
+          </label>
+
+          <div id="custom-bg-row" class="setting-row" hidden>
+            <span class="setting-copy">
+              <strong>Bar background color</strong>
+            </span>
+            <span class="color-control">
+              <input id="custom-bg-picker" class="color-picker-input" type="color" value="#1e1e2e" aria-label="Pick bar background color">
+              <input id="custom-bg-text" class="color-text-input" type="text" placeholder="#1E1E2E" aria-label="Bar background hex value" spellcheck="false">
+            </span>
+          </div>
+
+          <div id="custom-fg-row" class="setting-row" hidden>
+            <span class="setting-copy">
+              <strong>Bar text color</strong>
+            </span>
+            <span class="color-control">
+              <input id="custom-fg-picker" class="color-picker-input" type="color" value="#f5f5f7" aria-label="Pick bar text color">
+              <input id="custom-fg-text" class="color-text-input" type="text" placeholder="#F5F5F7" aria-label="Bar text hex value" spellcheck="false">
+            </span>
+          </div>
+
+          <label class="setting-row">
+            <span class="setting-copy">
+              <strong>Bar opacity</strong>
+            </span>
+            <span class="range-control">
+              <input id="bar-opacity" class="range-input" type="range" min="30" max="100" step="2" value="78">
+              <span id="bar-opacity-value" class="range-value">78%</span>
+            </span>
+          </label>
+
+          <label class="setting-row">
+            <span class="setting-copy">
+              <strong>Backdrop blur</strong>
+            </span>
+            <span class="range-control">
+              <input id="bar-blur" class="range-input" type="range" min="0" max="32" step="2" value="18">
+              <span id="bar-blur-value" class="range-value">18px</span>
+            </span>
+          </label>
         </div>
       </section>
     </main>
