@@ -75,9 +75,13 @@ async function copyStaticAssets(target, outDir) {
     "utf8"
   );
 
+  const optionsHtml = await fs.readFile(path.join(SRC, "options/index.html"), "utf8");
+  const withView = (view) => optionsHtml.replace(/<html\b([^>]*)>/, `<html$1 data-view="${view}">`);
+
   await Promise.all([
     fs.copyFile(path.join(SRC, "newtab/index.html"), path.join(outDir, "newtab.html")),
-    fs.copyFile(path.join(SRC, "options/index.html"), path.join(outDir, "options.html"))
+    fs.writeFile(path.join(outDir, "popup.html"), withView("popup"), "utf8"),
+    fs.writeFile(path.join(outDir, "options.html"), withView("options"), "utf8")
   ]);
 
   const svgPath = path.join(SRC, "icons/hoverbar.svg");

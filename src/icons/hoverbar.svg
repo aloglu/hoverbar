@@ -1,5 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <path d="M33 8h62a13 13 0 0 1 13 13v98L64 89l-44 30V21A13 13 0 0 1 33 8z" fill="#ff6078"/>
+  <defs>
+    <linearGradient id="hoverbar-pride" x1="0" y1="8" x2="0" y2="119" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF3B5C"/>
+      <stop offset="20%" stop-color="#FF8A2B"/>
+      <stop offset="40%" stop-color="#FFD93D"/>
+      <stop offset="60%" stop-color="#22C55E"/>
+      <stop offset="80%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#9B5DE5"/>
+    </linearGradient>
+  </defs>
+  <path d="M33 8h62a13 13 0 0 1 13 13v98L64 89l-44 30V21A13 13 0 0 1 33 8z" fill="url(#hoverbar-pride)"/>
   <path d="M33 8h62a13 13 0 0 1 13 13v98L64 89l-44 30V21A13 13 0 0 1 33 8z" fill="none" stroke="#0b0824" stroke-linejoin="round" stroke-width="10"/>
-  <path d="M38 22h46" fill="none" stroke="#ff9aaa" stroke-linecap="round" stroke-width="7"/>
 </svg>

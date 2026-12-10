@@ -6,6 +6,10 @@ import {
   SYNC_SETTINGS_DEFAULTS
 } from "../shared/settings.js";
 
+if (!document.documentElement.dataset.view) {
+  document.documentElement.dataset.view = "popup";
+}
+
 const controls = {
   showNames: document.getElementById("show-names"),
   showFolderNames: document.getElementById("show-folder-names"),
@@ -209,6 +213,28 @@ async function save() {
   });
 }
 
+const THEME_CSS_VARS = [
+  "--ui-bg",
+  "--ui-surface",
+  "--ui-fg",
+  "--ui-muted",
+  "--ui-border",
+  "--ui-divider",
+  "--ui-field-bg",
+  "--ui-field-border",
+  "--ui-accent",
+  "--ui-accent-fg",
+  "--ui-track",
+  "--ui-thumb",
+  "--ui-hover"
+];
+
+function clearThemeVars(root) {
+  for (const prop of THEME_CSS_VARS) {
+    root.style.removeProperty(prop);
+  }
+}
+
 async function applyTheme() {
   if (!browser.theme?.getCurrent) {
     return;
@@ -225,6 +251,7 @@ async function applyTheme() {
   const root = document.documentElement;
   const colors = theme?.colors ?? {};
   const background = firstColor(colors.popup, colors.toolbar, colors.frame);
+  const foreground = firstColor(colors.popup_text, colors.toolbar_text, colors.tab_text);
   const mode =
     theme?.properties?.color_scheme ||
     theme?.properties?.content_color_scheme ||
@@ -235,4 +262,39 @@ async function applyTheme() {
   } else {
     root.style.removeProperty("color-scheme");
   }
+
+  if (!background || !foreground) {
+    clearThemeVars(root);
+    return;
+  }
+
+  const dark = isDark(background);
+  const surface = firstColor(colors.toolbar, colors.frame) || background;
+  const fieldBg = firstColor(colors.toolbar_field, colors.popup) || background;
+  const border =
+    firstColor(colors.popup_border, colors.toolbar_field_border) ||
+    `color-mix(in srgb, ${foreground} ${dark ? 14 : 12}%, transparent)`;
+  const accent =
+    firstColor(colors.icons_attention, colors.toolbar_field_border_focus, colors.tab_line) ||
+    (dark ? "#8ab4f8" : "#1a73e8");
+  const accentFg = isDark(accent) ? "#ffffff" : "#17191c";
+
+  root.style.setProperty("--ui-bg", background);
+  root.style.setProperty(
+    "--ui-surface",
+    surface !== background
+      ? surface
+      : `color-mix(in srgb, ${foreground} ${dark ? 5 : 3}%, ${background})`
+  );
+  root.style.setProperty("--ui-fg", foreground);
+  root.style.setProperty("--ui-muted", `color-mix(in srgb, ${foreground} 72%, transparent)`);
+  root.style.setProperty("--ui-border", border);
+  root.style.setProperty("--ui-divider", `color-mix(in srgb, ${foreground} ${dark ? 9 : 8}%, transparent)`);
+  root.style.setProperty("--ui-field-bg", fieldBg);
+  root.style.setProperty("--ui-field-border", `color-mix(in srgb, ${foreground} 22%, transparent)`);
+  root.style.setProperty("--ui-accent", accent);
+  root.style.setProperty("--ui-accent-fg", accentFg);
+  root.style.setProperty("--ui-track", `color-mix(in srgb, ${foreground} 24%, transparent)`);
+  root.style.setProperty("--ui-thumb", dark ? foreground : "#ffffff");
+  root.style.setProperty("--ui-hover", `color-mix(in srgb, ${foreground} 6%, transparent)`);
 }

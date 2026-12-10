@@ -13,7 +13,11 @@
   ],
   "action": {
     "default_title": "Hoverbar",
-    "default_popup": "options.html"
+    "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": false
   },
   "chrome_url_overrides": {
     "newtab": "newtab.html"

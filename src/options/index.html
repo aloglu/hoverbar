@@ -4,215 +4,214 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Hoverbar Settings</title>
-    <style>
-      html,
-      body {
-        width: 460px;
-        min-width: 460px;
-        max-width: 460px;
-        margin: 0;
-        overflow-x: hidden;
-        overflow-y: auto;
-      }
-    </style>
     <link rel="stylesheet" href="options.css">
   </head>
   <body>
-    <main class="popup">
-      <section class="panel" aria-label="Display settings">
-        <header class="settings-header">
-          <h1>Hoverbar</h1>
-          <span class="title-bookmarks" aria-hidden="true">
-            <svg class="title-bookmark title-bookmark-red" viewBox="0 0 16 24" focusable="false">
-              <path d="M2 2h12v19l-6-4-6 4z"></path>
-            </svg>
-            <svg class="title-bookmark title-bookmark-yellow" viewBox="0 0 16 24" focusable="false">
-              <path d="M2 2h12v19l-6-4-6 4z"></path>
-            </svg>
-            <svg class="title-bookmark title-bookmark-teal" viewBox="0 0 16 24" focusable="false">
-              <path d="M2 2h12v19l-6-4-6 4z"></path>
+    <main class="ext-surface">
+      <header class="ext-header">
+        <div class="ext-brand">
+          <span class="ext-logo" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 128 128">
+              <defs>
+                <linearGradient id="hoverbar-header-pride" x1="0" y1="8" x2="0" y2="119" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FF3B5C"/>
+                  <stop offset="20%" stop-color="#FF8A2B"/>
+                  <stop offset="40%" stop-color="#FFD93D"/>
+                  <stop offset="60%" stop-color="#22C55E"/>
+                  <stop offset="80%" stop-color="#3B82F6"/>
+                  <stop offset="100%" stop-color="#9B5DE5"/>
+                </linearGradient>
+              </defs>
+              <path d="M33 8h62a13 13 0 0 1 13 13v98L64 89l-44 30V21A13 13 0 0 1 33 8z" fill="url(#hoverbar-header-pride)"/>
+              <path d="M33 8h62a13 13 0 0 1 13 13v98L64 89l-44 30V21A13 13 0 0 1 33 8z" fill="none" stroke="#0b0824" stroke-linejoin="round" stroke-width="10"/>
             </svg>
           </span>
-        </header>
-
-        <div class="settings-grid">
-          <label class="setting-row">
-            <span class="setting-copy">
-              <strong>Show Hoverbar on newtab</strong>
-            </span>
-            <input id="show-newtab-bar" class="switch-input" type="checkbox" role="switch">
-            <span class="switch" aria-hidden="true"></span>
-          </label>
-
-          <label class="setting-row">
-            <span class="setting-copy">
-              <strong>Bar position</strong>
-            </span>
-            <select id="bar-position" class="select-input">
-              <option value="top">Top</option>
-              <option value="bottom">Bottom</option>
-              <option value="left">Left</option>
-              <option value="right">Right</option>
-            </select>
-          </label>
-
-          <label class="setting-row">
-            <span class="setting-copy">
-              <strong>Open bookmarks</strong>
-            </span>
-            <select id="bookmark-open-behavior" class="select-input">
-              <option value="current-tab">Current tab</option>
-              <option value="new-tab">New tab</option>
-            </select>
-          </label>
-
-          <label class="setting-row">
-            <span class="setting-copy">
-              <strong>Hover reveal delay</strong>
-            </span>
-            <select id="hover-delay-ms" class="select-input">
-              <option value="0">Instant (0 ms)</option>
-              <option value="100">Short (100 ms)</option>
-              <option value="200">Medium (200 ms)</option>
-              <option value="350">Long (350 ms)</option>
-              <option value="500">Extra long (500 ms)</option>
-            </select>
-          </label>
-
-          <label class="setting-row">
-            <span class="setting-copy">
-              <strong>Edge trigger thickness</strong>
-            </span>
-            <select id="trigger-size-px" class="select-input">
-              <option value="4">Thin (4 px)</option>
-              <option value="8">Slim (8 px)</option>
-              <option value="10">Default (10 px)</option>
-              <option value="16">Wide (16 px)</option>
-              <option value="24">Extra wide (24 px)</option>
-            </select>
-          </label>
-
-          <label class="setting-row">
-            <span class="setting-copy">
-              <strong>Show bookmark names</strong>
-            </span>
-            <input id="show-names" class="switch-input" type="checkbox" role="switch">
-            <span class="switch" aria-hidden="true"></span>
-          </label>
-
-          <label class="setting-row">
-            <span class="setting-copy">
-              <strong>Show names inside folders</strong>
-            </span>
-            <input id="show-folder-names" class="switch-input" type="checkbox" role="switch">
-            <span class="switch" aria-hidden="true"></span>
-          </label>
-
-          <label class="setting-row">
-            <span class="setting-copy">
-              <strong>Icon size</strong>
-            </span>
-            <select id="icon-size-preset" class="select-input">
-              <option value="small">Small</option>
-              <option value="default">Default</option>
-              <option value="large">Large</option>
-            </select>
-          </label>
-
-          <label class="setting-row">
-            <span class="setting-copy">
-              <strong>Apply icon size inside folders</strong>
-            </span>
-            <input id="resize-folder-menu-icons" class="switch-input" type="checkbox" role="switch">
-            <span class="switch" aria-hidden="true"></span>
-          </label>
-
-          <label class="setting-row">
-            <span class="setting-copy">
-              <strong>Spacing</strong>
-            </span>
-            <select id="spacing-preset" class="select-input">
-              <option value="compact">Compact</option>
-              <option value="default">Default</option>
-              <option value="comfortable">Comfortable</option>
-            </select>
-          </label>
-
-          <label class="setting-row">
-            <span class="setting-copy">
-              <strong>Folder icon style</strong>
-            </span>
-            <select id="folder-icon-mode" class="select-input">
-              <option value="emoji">Emoji when available</option>
-              <option value="folder">Folder only</option>
-              <option value="both">Folder and emoji</option>
-            </select>
-          </label>
-
-          <div class="setting-row">
-            <span class="setting-copy">
-              <strong>Folder icon color</strong>
-            </span>
-            <span class="color-control">
-              <input id="folder-color-picker" class="color-picker-input" type="color" value="#d0a21b" aria-label="Pick folder color">
-              <input id="folder-color-text" class="color-text-input" type="text" placeholder="AUTO" aria-label="Folder color hex value" spellcheck="false">
-              <button id="folder-color-clear" class="clear-button" type="button" title="Reset to default" aria-label="Reset folder color">×</button>
-            </span>
-          </div>
-
-          <label class="setting-row">
-            <span class="setting-copy">
-              <strong>Appearance</strong>
-            </span>
-            <select id="theme-mode" class="select-input">
-              <option value="auto">Auto (Browser / System)</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-              <option value="custom">Custom</option>
-            </select>
-          </label>
-
-          <div id="custom-bg-row" class="setting-row" hidden>
-            <span class="setting-copy">
-              <strong>Bar background color</strong>
-            </span>
-            <span class="color-control">
-              <input id="custom-bg-picker" class="color-picker-input" type="color" value="#1e1e2e" aria-label="Pick bar background color">
-              <input id="custom-bg-text" class="color-text-input" type="text" placeholder="#1E1E2E" aria-label="Bar background hex value" spellcheck="false">
-            </span>
-          </div>
-
-          <div id="custom-fg-row" class="setting-row" hidden>
-            <span class="setting-copy">
-              <strong>Bar text color</strong>
-            </span>
-            <span class="color-control">
-              <input id="custom-fg-picker" class="color-picker-input" type="color" value="#f5f5f7" aria-label="Pick bar text color">
-              <input id="custom-fg-text" class="color-text-input" type="text" placeholder="#F5F5F7" aria-label="Bar text hex value" spellcheck="false">
-            </span>
-          </div>
-
-          <label class="setting-row">
-            <span class="setting-copy">
-              <strong>Bar opacity</strong>
-            </span>
-            <span class="range-control">
-              <input id="bar-opacity" class="range-input" type="range" min="30" max="100" step="2" value="78">
-              <span id="bar-opacity-value" class="range-value">78%</span>
-            </span>
-          </label>
-
-          <label class="setting-row">
-            <span class="setting-copy">
-              <strong>Backdrop blur</strong>
-            </span>
-            <span class="range-control">
-              <input id="bar-blur" class="range-input" type="range" min="0" max="32" step="2" value="18">
-              <span id="bar-blur-value" class="range-value">18px</span>
-            </span>
-          </label>
+          <h1 class="ext-title">Hoverbar</h1>
         </div>
-      </section>
+      </header>
+
+      <div class="ext-body">
+        <section class="section-group" aria-labelledby="heading-behavior">
+          <h2 id="heading-behavior" class="section-heading">Behavior</h2>
+          <div class="section-card">
+            <div class="row">
+              <span id="lbl-show-newtab-bar" class="row-label">Show Hoverbar on New Tab</span>
+              <label class="toggle-control">
+                <input id="show-newtab-bar" class="toggle-input" type="checkbox" role="switch" aria-labelledby="lbl-show-newtab-bar">
+                <span class="toggle-track" aria-hidden="true"></span>
+              </label>
+            </div>
+
+            <div class="row">
+              <span id="lbl-bar-position" class="row-label">Bar position</span>
+              <span class="select-wrap">
+                <select id="bar-position" class="native-select" aria-labelledby="lbl-bar-position">
+                  <option value="top">Top</option>
+                  <option value="bottom">Bottom</option>
+                  <option value="left">Left</option>
+                  <option value="right">Right</option>
+                </select>
+              </span>
+            </div>
+
+            <div class="row">
+              <span id="lbl-bookmark-open-behavior" class="row-label">Open bookmarks</span>
+              <span class="select-wrap">
+                <select id="bookmark-open-behavior" class="native-select" aria-labelledby="lbl-bookmark-open-behavior">
+                  <option value="current-tab">Current tab</option>
+                  <option value="new-tab">New tab</option>
+                </select>
+              </span>
+            </div>
+
+            <div class="row">
+              <span id="lbl-hover-delay-ms" class="row-label">Hover reveal delay</span>
+              <span class="select-wrap">
+                <select id="hover-delay-ms" class="native-select" aria-labelledby="lbl-hover-delay-ms">
+                  <option value="0">Instant (0 ms)</option>
+                  <option value="100">Short (100 ms)</option>
+                  <option value="200">Medium (200 ms)</option>
+                  <option value="350">Long (350 ms)</option>
+                  <option value="500">Extra long (500 ms)</option>
+                </select>
+              </span>
+            </div>
+
+            <div class="row">
+              <span id="lbl-trigger-size-px" class="row-label">Edge trigger thickness</span>
+              <span class="select-wrap">
+                <select id="trigger-size-px" class="native-select" aria-labelledby="lbl-trigger-size-px">
+                  <option value="4">Thin (4 px)</option>
+                  <option value="8">Slim (8 px)</option>
+                  <option value="10">Default (10 px)</option>
+                  <option value="16">Wide (16 px)</option>
+                  <option value="24">Extra wide (24 px)</option>
+                </select>
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <section class="section-group" aria-labelledby="heading-layout">
+          <h2 id="heading-layout" class="section-heading">Layout &amp; Icons</h2>
+          <div class="section-card">
+            <div class="row">
+              <span id="lbl-show-names" class="row-label">Show bookmark names</span>
+              <label class="toggle-control">
+                <input id="show-names" class="toggle-input" type="checkbox" role="switch" aria-labelledby="lbl-show-names">
+                <span class="toggle-track" aria-hidden="true"></span>
+              </label>
+            </div>
+
+            <div class="row">
+              <span id="lbl-show-folder-names" class="row-label">Show names inside folders</span>
+              <label class="toggle-control">
+                <input id="show-folder-names" class="toggle-input" type="checkbox" role="switch" aria-labelledby="lbl-show-folder-names">
+                <span class="toggle-track" aria-hidden="true"></span>
+              </label>
+            </div>
+
+            <div class="row">
+              <span id="lbl-icon-size-preset" class="row-label">Icon size</span>
+              <span class="select-wrap">
+                <select id="icon-size-preset" class="native-select" aria-labelledby="lbl-icon-size-preset">
+                  <option value="small">Small</option>
+                  <option value="default">Default</option>
+                  <option value="large">Large</option>
+                </select>
+              </span>
+            </div>
+
+            <div class="row">
+              <span id="lbl-resize-folder-menu-icons" class="row-label">Apply icon size inside folders</span>
+              <label class="toggle-control">
+                <input id="resize-folder-menu-icons" class="toggle-input" type="checkbox" role="switch" aria-labelledby="lbl-resize-folder-menu-icons">
+                <span class="toggle-track" aria-hidden="true"></span>
+              </label>
+            </div>
+
+            <div class="row">
+              <span id="lbl-spacing-preset" class="row-label">Spacing</span>
+              <span class="select-wrap">
+                <select id="spacing-preset" class="native-select" aria-labelledby="lbl-spacing-preset">
+                  <option value="compact">Compact</option>
+                  <option value="default">Default</option>
+                  <option value="comfortable">Comfortable</option>
+                </select>
+              </span>
+            </div>
+
+            <div class="row">
+              <span id="lbl-folder-icon-mode" class="row-label">Folder icon style</span>
+              <span class="select-wrap">
+                <select id="folder-icon-mode" class="native-select" aria-labelledby="lbl-folder-icon-mode">
+                  <option value="emoji">Emoji when available</option>
+                  <option value="folder">Folder only</option>
+                  <option value="both">Folder and emoji</option>
+                </select>
+              </span>
+            </div>
+
+            <div class="row">
+              <span class="row-label">Folder icon color</span>
+              <span class="color-group">
+                <input id="folder-color-picker" class="swatch-input" type="color" value="#d0a21b" aria-label="Pick folder color">
+                <input id="folder-color-text" class="hex-input" type="text" placeholder="Auto" aria-label="Folder color hex value" spellcheck="false">
+                <button id="folder-color-clear" class="icon-btn" type="button" title="Reset to default" aria-label="Reset folder color">×</button>
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <section class="section-group" aria-labelledby="heading-appearance">
+          <h2 id="heading-appearance" class="section-heading">Appearance</h2>
+          <div class="section-card">
+            <div class="row">
+              <span id="lbl-theme-mode" class="row-label">Theme</span>
+              <span class="select-wrap">
+                <select id="theme-mode" class="native-select" aria-labelledby="lbl-theme-mode">
+                  <option value="auto">Auto (Browser / System)</option>
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                  <option value="custom">Custom</option>
+                </select>
+              </span>
+            </div>
+
+            <div id="custom-bg-row" class="row" hidden>
+              <span class="row-label">Bar background color</span>
+              <span class="color-group">
+                <input id="custom-bg-picker" class="swatch-input" type="color" value="#1e1e2e" aria-label="Pick bar background color">
+                <input id="custom-bg-text" class="hex-input" type="text" placeholder="#1E1E2E" aria-label="Bar background hex value" spellcheck="false">
+              </span>
+            </div>
+
+            <div id="custom-fg-row" class="row" hidden>
+              <span class="row-label">Bar text color</span>
+              <span class="color-group">
+                <input id="custom-fg-picker" class="swatch-input" type="color" value="#f5f5f7" aria-label="Pick bar text color">
+                <input id="custom-fg-text" class="hex-input" type="text" placeholder="#F5F5F7" aria-label="Bar text hex value" spellcheck="false">
+              </span>
+            </div>
+
+            <div class="row">
+              <span id="lbl-bar-opacity" class="row-label">Bar opacity</span>
+              <span class="range-group">
+                <input id="bar-opacity" class="native-range" type="range" min="30" max="100" step="2" value="78" aria-labelledby="lbl-bar-opacity">
+                <span id="bar-opacity-value" class="range-readout">78%</span>
+              </span>
+            </div>
+
+            <div class="row">
+              <span id="lbl-bar-blur" class="row-label">Backdrop blur</span>
+              <span class="range-group">
+                <input id="bar-blur" class="native-range" type="range" min="0" max="32" step="2" value="18" aria-labelledby="lbl-bar-blur">
+                <span id="bar-blur-value" class="range-readout">18px</span>
+              </span>
+            </div>
+          </div>
+        </section>
+      </div>
     </main>
 
     <script src="options.js"></script>
