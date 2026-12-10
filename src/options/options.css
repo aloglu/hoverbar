@@ -199,7 +199,6 @@ html[data-view="options"] .ext-body {
   height: 20px;
   border-radius: 999px;
   background: var(--ui-track);
-  transition: background-color 140ms ease;
 }
 
 .toggle-track::after {
@@ -212,6 +211,13 @@ html[data-view="options"] .ext-body {
   border-radius: 50%;
   background: var(--ui-thumb);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+html[data-ready="true"] .toggle-track {
+  transition: background-color 140ms ease;
+}
+
+html[data-ready="true"] .toggle-track::after {
   transition: transform 140ms ease;
 }
 

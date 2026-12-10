@@ -189,6 +189,12 @@ async function init() {
   controls.barOpacityValue.textContent = `${settings.barOpacity}%`;
   controls.barBlur.value = String(settings.barBlur);
   controls.barBlurValue.textContent = `${settings.barBlur}px`;
+
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      document.documentElement.dataset.ready = "true";
+    });
+  });
 }
 
 async function save() {
