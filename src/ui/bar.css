@@ -21,7 +21,6 @@
   --hoverbar-blur: 18px;
   --hoverbar-folder-color: color-mix(in srgb, var(--hoverbar-fg) 18%, transparent);
   --hoverbar-zoom-scale: 1;
-  --hoverbar-trigger-size: 10px;
   --hoverbar-icon-size: 20px;
   --hoverbar-menu-icon-size: 20px;
   --hoverbar-current-icon-size: var(--hoverbar-icon-size);

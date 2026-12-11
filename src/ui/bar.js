@@ -76,7 +76,6 @@ export function createHoverbarUI(options) {
           ? iconSizeForPreset(settings.iconSizePreset)
           : iconSizeForPreset("default")
       );
-      setShellVar("--hoverbar-trigger-size", `${settings.triggerSizePx ?? 10}px`);
     }
 
     const colorScheme =
@@ -481,6 +480,8 @@ export function createHoverbarUI(options) {
     const viewportPadding = 8;
     const nested = pathKey.includes(".");
     const gap = nested ? 2 : 8;
+    // The shell stays in place while the overlay panel slides into view.
+    const edgeRect = mode === "overlay" && !nested ? shell.getBoundingClientRect() : rect;
 
     menu.style.visibility = "hidden";
     menu.style.left = "0px";
@@ -490,8 +491,8 @@ export function createHoverbarUI(options) {
 
     const menuRect = menu.getBoundingClientRect();
     const position = currentBarPosition();
-    const spaceBelow = viewportHeight - rect.bottom - viewportPadding;
-    const spaceAbove = rect.top - viewportPadding;
+    const spaceBelow = viewportHeight - edgeRect.bottom - viewportPadding;
+    const spaceAbove = edgeRect.top - viewportPadding;
     const viewportMaxHeight = Math.max(80, viewportHeight - viewportPadding * 2);
     const opensSideways = nested || position === "left" || position === "right";
     const opensUp =
@@ -499,36 +500,36 @@ export function createHoverbarUI(options) {
       (position === "bottom" || (position === "top" && menuRect.height > spaceBelow && spaceAbove > spaceBelow));
     const availableHeight = opensSideways
       ? viewportMaxHeight
-      : Math.max(0, opensUp ? rect.top - viewportPadding - gap : viewportHeight - rect.bottom - viewportPadding - gap);
+      : Math.max(0, (opensUp ? spaceAbove : spaceBelow) - gap);
     const maxHeight = Math.max(Math.min(120, viewportMaxHeight), Math.min(viewportMaxHeight, availableHeight));
     const menuHeight = Math.min(menuRect.height, maxHeight);
     let left;
     let top;
 
     if (nested || position === "left") {
-      left = rect.right + gap;
+      left = edgeRect.right + gap;
       top = rect.top;
     } else if (position === "right") {
-      left = rect.left - menuRect.width - gap;
+      left = edgeRect.left - menuRect.width - gap;
       top = rect.top;
     } else if (opensUp) {
       left = rect.left;
-      top = rect.top - gap - menuHeight;
+      top = edgeRect.top - gap - menuHeight;
     } else {
       left = rect.left;
-      top = rect.bottom + gap;
+      top = edgeRect.bottom + gap;
     }
 
     if (left + menuRect.width > viewportWidth - viewportPadding) {
       left =
         nested || position === "left"
-          ? rect.left - menuRect.width - gap
+          ? edgeRect.left - menuRect.width - gap
           : viewportWidth - menuRect.width - viewportPadding;
     }
 
     if (left < viewportPadding) {
-      if ((nested || position === "right") && rect.right + gap + menuRect.width <= viewportWidth - viewportPadding) {
-        left = rect.right + gap;
+      if ((nested || position === "right") && edgeRect.right + gap + menuRect.width <= viewportWidth - viewportPadding) {
+        left = edgeRect.right + gap;
       }
     }
 
@@ -871,6 +872,9 @@ export function createHoverbarUI(options) {
     },
     isDragging: dragDrop.isDragging,
     getBarPosition: currentBarPosition,
+    getTriggerSize() {
+      return (state?.settings?.triggerSizePx ?? 10) * layoutScale;
+    },
     getSettings() {
       return state?.settings || null;
     },

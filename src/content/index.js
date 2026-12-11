@@ -25,13 +25,11 @@ async function initHoverbar() {
   shell.className = "hoverbar-shell";
   // Keep the first render from animating from the unstyled, visible state.
   shell.style.setProperty("display", "none", "important");
+  let stylesheetReady = false;
   stylesheet.addEventListener("load", () => {
+    stylesheetReady = true;
     shell.style.removeProperty("display");
   }, { once: true });
-
-  const hitbox = document.createElement("div");
-  hitbox.className = "hoverbar-hitbox";
-  hitbox.setAttribute("aria-hidden", "true");
 
   const panel = document.createElement("div");
   panel.className = "hoverbar-panel";
@@ -53,7 +51,7 @@ async function initHoverbar() {
 
   scrollContainer.append(itemsContainer);
   panel.append(scrollContainer);
-  shell.append(hitbox, panel, popupLayer, contextMenu);
+  shell.append(panel, popupLayer, contextMenu);
   root.append(stylesheet, shell);
 
   const applyHost = () => {
@@ -107,10 +105,6 @@ async function initHoverbar() {
 
   function currentHoverDelay() {
     return ui.getSettings()?.hoverDelayMs ?? 0;
-  }
-
-  function currentTriggerSize() {
-    return ui.getSettings()?.triggerSizePx ?? 10;
   }
 
   function clearHoverShowTimer() {
@@ -191,7 +185,7 @@ async function initHoverbar() {
   }
 
   function didLeaveTowardBrowserChrome(event) {
-    return ui.getBarPosition() === "top" && !event.relatedTarget && event.clientY <= currentTriggerSize();
+    return ui.getBarPosition() === "top" && !event.relatedTarget && pointerIsAtTriggerEdge(event);
   }
 
   function suppressHoverUntilEdgeReentry() {
@@ -216,23 +210,8 @@ async function initHoverbar() {
     shell.classList.remove("suppress-open");
   }
 
-  function pointerIsPastReentryEdge(event) {
-    const edge = currentTriggerSize();
-    const position = ui.getBarPosition();
-    if (position === "bottom") {
-      return event.clientY < document.documentElement.clientHeight - edge;
-    }
-    if (position === "left") {
-      return event.clientX > edge;
-    }
-    if (position === "right") {
-      return event.clientX < document.documentElement.clientWidth - edge;
-    }
-    return event.clientY > edge;
-  }
-
-  function pointerIsAtReentryEdge(event) {
-    const edge = currentTriggerSize();
+  function pointerIsAtTriggerEdge(event) {
+    const edge = ui.getTriggerSize();
     const position = ui.getBarPosition();
     if (position === "bottom") {
       return event.clientY >= document.documentElement.clientHeight - edge;
@@ -262,7 +241,14 @@ async function initHoverbar() {
   }
 
   function applyState(nextState) {
-    shell.classList.toggle("has-hover-delay", (nextState?.settings?.hoverDelayMs ?? 0) > 0);
+    const settings = ui.getSettings();
+    if (
+      settings?.hoverDelayMs !== nextState.settings.hoverDelayMs ||
+      settings?.triggerSizePx !== nextState.settings.triggerSizePx ||
+      settings?.barPosition !== nextState.settings.barPosition
+    ) {
+      clearHoverShowTimer();
+    }
     ui.setState(nextState);
   }
 
@@ -320,7 +306,7 @@ async function initHoverbar() {
   });
 
   shell.addEventListener("pointerenter", (event) => {
-    if (hoverSuppressed && pointerIsPastReentryEdge(event)) {
+    if (hoverSuppressed && !pointerIsAtTriggerEdge(event)) {
       return;
     }
 
@@ -350,11 +336,40 @@ async function initHoverbar() {
     scheduleHoverHide();
   });
 
+  // Watch the edge without putting a hit target over the page.
+  const passiveCapture = { capture: true, passive: true };
+  document.addEventListener("pointerdown", clearHoverShowTimer, passiveCapture);
+  document.addEventListener("pointercancel", clearHoverShowTimer, passiveCapture);
+  document.addEventListener("pointerout", (event) => {
+    const nextTarget = event.relatedTarget;
+    if (!nextTarget || nextTarget instanceof HTMLIFrameElement || nextTarget instanceof HTMLFrameElement) {
+      clearHoverShowTimer();
+    }
+  }, passiveCapture);
+
   document.addEventListener(
     "pointermove",
     (event) => {
+      if (alwaysVisible || host.hidden || !stylesheetReady || !ui.getSettings() || event.pointerType === "touch") {
+        return;
+      }
+
+      const atEdge = pointerIsAtTriggerEdge(event);
+      if (!hoverVisible || hoverSuppressed) {
+        if (atEdge && event.buttons === 0) {
+          clearHoverSuppression();
+          requestHoverOpen();
+        } else {
+          clearHoverShowTimer();
+        }
+      }
+
+      if (hoverSuppressed) {
+        return;
+      }
+
       if (chromeHoverHold) {
-        if (pointerIsAtReentryEdge(event) || ui.isPointInside(event.clientX, event.clientY)) {
+        if (atEdge || ui.isPointInside(event.clientX, event.clientY)) {
           ui.cancelClose();
           setHoverVisible(true);
           return;
@@ -363,15 +378,13 @@ async function initHoverbar() {
         chromeHoverHold = false;
       }
 
-      if (hoverSuppressed) {
-        if (pointerIsAtReentryEdge(event)) {
-          clearHoverSuppression();
-          requestHoverOpen();
-        }
-        return;
-      }
-
       if (!ui.hasOpenMenus()) {
+        if (hoverVisible && atEdge) {
+          setHoverVisible(true);
+        } else if (hoverVisible && !hoverHideTimer && !event.composedPath().includes(host)) {
+          // A stationary pointer can trigger the reveal before it enters the sliding panel.
+          scheduleHoverHide();
+        }
         return;
       }
 
@@ -384,7 +397,7 @@ async function initHoverbar() {
       ui.scheduleClose();
       scheduleHoverHide();
     },
-    true
+    passiveCapture
   );
 
   browser.runtime.onMessage.addListener((message) => {
