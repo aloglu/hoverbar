@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Hoverbar",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "A hover-revealed overlay bar for your Bookmarks Toolbar.",
   "permissions": [
     "bookmarks",
