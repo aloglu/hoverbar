@@ -23,6 +23,11 @@ async function initHoverbar() {
 
   const shell = document.createElement("div");
   shell.className = "hoverbar-shell";
+  // Keep the first render from animating from the unstyled, visible state.
+  shell.style.setProperty("display", "none", "important");
+  stylesheet.addEventListener("load", () => {
+    shell.style.removeProperty("display");
+  }, { once: true });
 
   const hitbox = document.createElement("div");
   hitbox.className = "hoverbar-hitbox";
