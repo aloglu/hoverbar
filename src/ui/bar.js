@@ -604,7 +604,7 @@ export function createHoverbarUI(options) {
     const viewportHeight = document.documentElement.clientHeight;
     const viewportPadding = 8;
     const nested = pathKey.includes(".");
-    const gap = 8;
+    const gap = 4;
     // The shell stays in place while the overlay panel slides into view.
     const edgeRect = mode === "overlay" && !nested ? shell.getBoundingClientRect() : rect;
 
