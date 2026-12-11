@@ -1,4 +1,4 @@
-# Hoverbar
+# <img src="src/icons/hoverbar.svg" alt="" width="22" height="22"> Hoverbar
 
 Hoverbar is a browser extension for **Firefox** and **Chrome** (Chromium-based browsers) that mirrors your Bookmarks Toolbar as a hover-revealed overlay on web pages.
 
