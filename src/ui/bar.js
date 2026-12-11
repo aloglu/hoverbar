@@ -1010,15 +1010,16 @@ export function createHoverbarUI(options) {
       contextMenuController.hideContextMenu();
       dialogs.hideDialog();
     },
-    resetTransient() {
+    resetTransient({ preserveDraft = false } = {}) {
       window.clearTimeout(closeTimer);
       closeTimer = null;
       dragDrop.reset();
       openMenuPath = [];
       contextMenuController.hideContextMenu();
-      dialogs.hideDialog();
-      shell.classList.remove("menus-open");
-      renderPopups();
+      if (!preserveDraft || !dialogs.getActiveDialog()?.elements.namedItem("title")) {
+        dialogs.hideDialog();
+      }
+      syncOpenMenuState();
     },
     isPointInside,
     hasOpenMenus() {

@@ -429,6 +429,8 @@ test("sanitizeNodes and canUseBookmarkParent", () => {
 
   assert.equal(nodes[0].type, "bookmark");
   assert.equal(nodes[0].title, "example.com");
+  assert.equal(nodes[0].originalTitle, "");
+  assert.equal(nodes[2].originalTitle, "Dev");
   assert.equal(nodes[1].type, "separator");
   assert.equal(nodes[2].type, "folder");
 

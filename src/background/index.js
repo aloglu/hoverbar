@@ -124,7 +124,8 @@ if (browser.tabs?.onZoomChange) {
 
 if (!SUPPORTS_CHROME_FAVICON) {
   browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-    const favIconUrl = changeInfo.favIconUrl || tab.favIconUrl;
+    // Some pages finish loading with an existing icon and never emit a separate icon change.
+    const favIconUrl = changeInfo.favIconUrl || (changeInfo.status === "complete" && tab.favIconUrl);
     if (!favIconUrl || !tab.url) {
       return;
     }

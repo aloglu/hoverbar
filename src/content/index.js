@@ -225,7 +225,7 @@ async function initHoverbar() {
     return event.clientY <= edge;
   }
 
-  function resetTransientState() {
+  function resetTransientState(preserveDraft = false) {
     if (alwaysVisible) {
       return;
     }
@@ -237,7 +237,7 @@ async function initHoverbar() {
     hoverSuppressed = false;
     chromeHoverHold = false;
     shell.classList.remove("grace-open", "suppress-open");
-    ui.resetTransient();
+    ui.resetTransient({ preserveDraft });
   }
 
   function applyState(nextState) {
@@ -265,11 +265,11 @@ async function initHoverbar() {
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
-      resetTransientState();
+      resetTransientState(true);
     }
   });
 
-  window.addEventListener("blur", resetTransientState);
+  window.addEventListener("blur", () => resetTransientState(true));
   window.addEventListener("pagehide", (event) => {
     if (!event.persisted) {
       hostObserver.disconnect();

@@ -122,7 +122,7 @@ export function createDialogController({ popupLayer, setLayerPosition, onCloseMe
     }
     form.append(actions);
 
-    form.elements.title.value = item.title || "";
+    form.elements.title.value = item.originalTitle ?? item.title ?? "";
     if (item.type === "bookmark") {
       form.elements.url.value = item.url || "";
     }
@@ -162,6 +162,7 @@ export function createDialogController({ popupLayer, setLayerPosition, onCloseMe
           payload
         })
         .then((response) => {
+          if (form !== activeDialog) return;
           if (!response?.ok) {
             submitting = false;
             saveBtn.disabled = false;
@@ -172,6 +173,7 @@ export function createDialogController({ popupLayer, setLayerPosition, onCloseMe
           onCloseMenus();
         })
         .catch((error) => {
+          if (form !== activeDialog) return;
           submitting = false;
           saveBtn.disabled = false;
           console.warn("Hoverbar bookmark update failed", error);
@@ -233,6 +235,7 @@ export function createDialogController({ popupLayer, setLayerPosition, onCloseMe
           payload: { parentId, index, title }
         })
         .then((response) => {
+          if (form !== activeDialog) return;
           if (!response?.ok) {
             submitting = false;
             createBtn.disabled = false;
@@ -242,6 +245,7 @@ export function createDialogController({ popupLayer, setLayerPosition, onCloseMe
           hideDialog();
         })
         .catch((error) => {
+          if (form !== activeDialog) return;
           submitting = false;
           createBtn.disabled = false;
           console.warn("Hoverbar folder create failed", error);
@@ -300,6 +304,7 @@ export function createDialogController({ popupLayer, setLayerPosition, onCloseMe
           }
         })
         .then((response) => {
+          if (form !== activeDialog) return;
           if (!response?.ok) {
             submitting = false;
             deleteBtn.disabled = false;
@@ -310,6 +315,7 @@ export function createDialogController({ popupLayer, setLayerPosition, onCloseMe
           onCloseMenus();
         })
         .catch((error) => {
+          if (form !== activeDialog) return;
           submitting = false;
           deleteBtn.disabled = false;
           console.warn("Hoverbar bookmark delete failed", error);

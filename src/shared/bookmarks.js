@@ -84,6 +84,7 @@ export function sanitizeNodes(nodes) {
 
       return {
         ...base,
+        originalTitle: node.title ?? "",
         title: node.title || friendlyTitle(node.url),
         url: node.url || null,
         type: node.url ? "bookmark" : "folder",
