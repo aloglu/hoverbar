@@ -6,11 +6,51 @@ export function createContextMenuController({
   canBookmarkCurrentPage,
   actions
 }) {
-  function hideContextMenu() {
+  let origin = null;
+  let keyboardTrigger = null;
+
+  function hideContextMenu(restoreFocus = false) {
     if (contextMenu) {
       contextMenu.hidden = true;
     }
+    if (restoreFocus) {
+      keyboardTrigger?.()?.focus({ preventScroll: true });
+    }
+    origin = null;
+    keyboardTrigger = null;
   }
+
+  contextMenu?.addEventListener("keydown", (event) => {
+    const buttons = [...contextMenu.querySelectorAll("button:not(:disabled)")];
+    const index = buttons.indexOf(event.target);
+    if (event.key === "Tab") {
+      hideContextMenu(true);
+      return;
+    }
+    let target;
+    switch (event.key) {
+      case "ArrowDown":
+        target = buttons[(index + 1) % buttons.length];
+        break;
+      case "ArrowUp":
+        target = buttons[(index - 1 + buttons.length) % buttons.length];
+        break;
+      case "Home":
+        target = buttons[0];
+        break;
+      case "End":
+        target = buttons.at(-1);
+        break;
+      case "Escape":
+        hideContextMenu(true);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    target?.focus();
+  });
 
   function createContextAction(label, action, disabled = false) {
     const button = document.createElement("button");
@@ -19,7 +59,7 @@ export function createContextMenuController({
     button.textContent = label;
     button.disabled = disabled;
     button.addEventListener("click", () => {
-      hideContextMenu();
+      hideContextMenu(true);
       action();
     });
     return button;
@@ -32,7 +72,7 @@ export function createContextMenuController({
     return separator;
   }
 
-  function showContextMenu(item, clientX, clientY) {
+  function showContextMenu(item, clientX, clientY, trigger = null) {
     if (!contextMenu) {
       return;
     }
@@ -116,18 +156,30 @@ export function createContextMenuController({
 
     contextMenu.replaceChildren(...entries);
     contextMenu.hidden = false;
-    contextMenu.style.left = "0px";
-    contextMenu.style.top = "0px";
+    contextMenu.scrollTop = 0;
+    origin = { x: clientX, y: clientY };
+    keyboardTrigger = trigger;
+    reposition();
+    if (trigger) {
+      contextMenu.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
+    }
+  }
 
+  function reposition() {
+    if (!origin || contextMenu.hidden) {
+      return;
+    }
+    contextMenu.style.left = "0px";
     const rect = contextMenu.getBoundingClientRect();
     const padding = 8;
-    const left = Math.min(clientX, document.documentElement.clientWidth - rect.width - padding);
-    const top = Math.min(clientY, document.documentElement.clientHeight - rect.height - padding);
+    const left = Math.min(origin.x, document.documentElement.clientWidth - rect.width - padding);
+    const top = Math.min(origin.y, document.documentElement.clientHeight - rect.height - padding);
     setLayerPosition(contextMenu, Math.max(padding, left), Math.max(padding, top));
   }
 
   return {
     showContextMenu,
-    hideContextMenu
+    hideContextMenu,
+    reposition
   };
 }

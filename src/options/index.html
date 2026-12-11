@@ -177,7 +177,18 @@
           <h2 id="heading-appearance" class="section-heading">Appearance</h2>
           <div class="section-card">
             <div class="row">
-              <span id="lbl-theme-mode" class="row-label">Theme</span>
+              <span id="lbl-settings-theme" class="row-label">Settings theme</span>
+              <span class="select-wrap">
+                <select id="settings-theme" class="native-select" aria-labelledby="lbl-settings-theme">
+                  <option value="auto">Auto (Browser / System)</option>
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                </select>
+              </span>
+            </div>
+
+            <div class="row">
+              <span id="lbl-theme-mode" class="row-label">Bar theme</span>
               <span class="select-wrap">
                 <select id="theme-mode" class="native-select" aria-labelledby="lbl-theme-mode">
                   <option value="auto">Auto (Browser / System)</option>
@@ -192,7 +203,8 @@
               <span class="row-label">Bar background color</span>
               <span class="color-group">
                 <span id="custom-bg-swatch" class="color-swatch" aria-hidden="true"></span>
-                <input id="custom-bg-text" class="hex-input" type="text" placeholder="#1E1E2E" aria-label="Bar background hex value" spellcheck="false">
+                <input id="custom-bg-text" class="hex-input" type="text" placeholder="Auto" aria-label="Bar background hex value" spellcheck="false">
+                <button id="custom-bg-clear" class="icon-btn" type="button" title="Reset to Auto" aria-label="Reset bar background color" hidden>×</button>
               </span>
             </div>
 
@@ -200,7 +212,8 @@
               <span class="row-label">Bar text color</span>
               <span class="color-group">
                 <span id="custom-fg-swatch" class="color-swatch" aria-hidden="true"></span>
-                <input id="custom-fg-text" class="hex-input" type="text" placeholder="#F5F5F7" aria-label="Bar text hex value" spellcheck="false">
+                <input id="custom-fg-text" class="hex-input" type="text" placeholder="Auto" aria-label="Bar text hex value" spellcheck="false">
+                <button id="custom-fg-clear" class="icon-btn" type="button" title="Reset to Auto" aria-label="Reset bar text color" hidden>×</button>
               </span>
             </div>
 

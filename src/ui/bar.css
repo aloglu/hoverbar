@@ -203,7 +203,8 @@
 }
 
 .hoverbar-button:hover,
-.hoverbar-button:focus-visible {
+.hoverbar-button:focus-visible,
+.hoverbar-folder[aria-expanded="true"] {
   background: color-mix(in srgb, var(--hoverbar-fg) 10%, transparent);
   outline: none;
 }
@@ -394,7 +395,8 @@
 
 .hoverbar-menu {
   position: fixed;
-  min-width: 220px;
+  min-width: min(220px, max(0px, calc((100vw - 16px) / var(--hoverbar-zoom-scale))));
+  max-width: max(0px, calc((100vw - 16px) / var(--hoverbar-zoom-scale)));
   padding: var(--hoverbar-menu-padding);
   border-radius: 12px;
   flex-direction: column;
@@ -431,7 +433,11 @@
 
 .hoverbar-context-menu {
   position: fixed;
-  min-width: 196px;
+  min-width: min(196px, max(0px, calc((100vw - 16px) / var(--hoverbar-zoom-scale))));
+  max-width: max(0px, calc((100vw - 16px) / var(--hoverbar-zoom-scale)));
+  max-height: max(0px, calc((100vh - 16px) / var(--hoverbar-zoom-scale)));
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: var(--hoverbar-context-padding);
   border: 1px solid var(--hoverbar-border);
   border-radius: 12px;
@@ -480,7 +486,10 @@
   position: fixed;
   display: grid;
   gap: 10px;
-  width: min(360px, calc(100vw - 24px));
+  width: min(360px, max(0px, calc((100vw - 24px) / var(--hoverbar-zoom-scale))));
+  max-height: max(0px, calc((100vh - 24px) / var(--hoverbar-zoom-scale)));
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: 14px;
   border: 1px solid var(--hoverbar-border);
   border-radius: 12px;

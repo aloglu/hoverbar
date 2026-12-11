@@ -1,4 +1,4 @@
-import { browser } from "../shared/browser.js";
+import { browser, IS_FIREFOX } from "../shared/browser.js";
 import { destinationIndex } from "../shared/bookmarks.js";
 import { buildPathChain, expandRect, findPathById, pointInRect } from "./geometry.js";
 
@@ -160,7 +160,8 @@ export function createDragDropController({
       payload: {
         id: draggedItem.id,
         parentId: target.parentId,
-        index: destinationIndex(draggedItem, target, operation)
+        // Firefox takes the destination index after removing the dragged item.
+        index: destinationIndex(draggedItem, target, operation, IS_FIREFOX)
       }
     });
   }

@@ -13,6 +13,10 @@ const ROOT = path.resolve(__dirname, "..");
 const SRC = path.join(ROOT, "src");
 const MANIFESTS = path.join(ROOT, "manifests");
 const DIST = path.join(ROOT, "dist");
+const OPTIONS_HTML = path.join(SRC, "options/index.html");
+const NEWTAB_HTML = path.join(SRC, "newtab/index.html");
+const ICON_SVG = path.join(SRC, "icons/hoverbar.svg");
+const PACKAGE_JSON = path.join(ROOT, "package.json");
 
 const CHROME_ICON_SIZES = [16, 32, 48, 128];
 
@@ -62,7 +66,7 @@ async function copyStaticAssets(target, outDir) {
   const [baseManifest, targetManifest, pkg] = await Promise.all([
     readJson(path.join(MANIFESTS, "base.json")),
     readJson(path.join(MANIFESTS, `${target}.json`)),
-    readJson(path.join(ROOT, "package.json"))
+    readJson(PACKAGE_JSON)
   ]);
 
   const manifest = mergeManifests(baseManifest, targetManifest);
@@ -75,20 +79,19 @@ async function copyStaticAssets(target, outDir) {
     "utf8"
   );
 
-  const optionsHtml = await fs.readFile(path.join(SRC, "options/index.html"), "utf8");
+  const optionsHtml = await fs.readFile(OPTIONS_HTML, "utf8");
   const withView = (view) => optionsHtml.replace(/<html\b([^>]*)>/, `<html$1 data-view="${view}">`);
 
   await Promise.all([
-    fs.copyFile(path.join(SRC, "newtab/index.html"), path.join(outDir, "newtab.html")),
+    fs.copyFile(NEWTAB_HTML, path.join(outDir, "newtab.html")),
     fs.writeFile(path.join(outDir, "popup.html"), withView("popup"), "utf8"),
     fs.writeFile(path.join(outDir, "options.html"), withView("options"), "utf8")
   ]);
 
-  const svgPath = path.join(SRC, "icons/hoverbar.svg");
   if (target === "firefox") {
-    await fs.copyFile(svgPath, path.join(outDir, "icons/hoverbar.svg"));
+    await fs.copyFile(ICON_SVG, path.join(outDir, "icons/hoverbar.svg"));
   } else {
-    const svgSource = await fs.readFile(svgPath, "utf8");
+    const svgSource = await fs.readFile(ICON_SVG, "utf8");
     await Promise.all(
       CHROME_ICON_SIZES.map((size) =>
         renderPngIcon(svgSource, size, path.join(outDir, `icons/icon-${size}.png`))
@@ -137,6 +140,22 @@ function createBuildOptions(target, outDir) {
       {
         name: "hoverbar-assets",
         setup(build) {
+          build.onResolve({ filter: /[\\/]options[\\/]index\.js$/ }, (args) => {
+            if (args.kind === "entry-point") {
+              return {
+                path: args.path,
+                watchFiles: [
+                  OPTIONS_HTML,
+                  NEWTAB_HTML,
+                  ICON_SVG,
+                  PACKAGE_JSON,
+                  path.join(MANIFESTS, "base.json"),
+                  path.join(MANIFESTS, `${target}.json`)
+                ]
+              };
+            }
+          });
+
           build.onEnd(async (result) => {
             if (result.errors.length > 0) {
               return;

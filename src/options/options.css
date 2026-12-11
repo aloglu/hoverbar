@@ -16,22 +16,20 @@
   --ui-hover: rgba(0, 0, 0, 0.05);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ui-bg: #292a2d;
-    --ui-surface: #202124;
-    --ui-fg: #e8eaed;
-    --ui-muted: #9aa0a6;
-    --ui-border: rgba(255, 255, 255, 0.12);
-    --ui-divider: rgba(255, 255, 255, 0.08);
-    --ui-field-bg: #202124;
-    --ui-field-border: rgba(255, 255, 255, 0.22);
-    --ui-accent: #8ab4f8;
-    --ui-accent-fg: #17191c;
-    --ui-track: rgba(255, 255, 255, 0.24);
-    --ui-thumb: #e8eaed;
-    --ui-hover: rgba(255, 255, 255, 0.06);
-  }
+:root[data-color-scheme="dark"] {
+  --ui-bg: #292a2d;
+  --ui-surface: #202124;
+  --ui-fg: #e8eaed;
+  --ui-muted: #9aa0a6;
+  --ui-border: rgba(255, 255, 255, 0.12);
+  --ui-divider: rgba(255, 255, 255, 0.08);
+  --ui-field-bg: #202124;
+  --ui-field-border: rgba(255, 255, 255, 0.22);
+  --ui-accent: #8ab4f8;
+  --ui-accent-fg: #17191c;
+  --ui-track: rgba(255, 255, 255, 0.24);
+  --ui-thumb: #e8eaed;
+  --ui-hover: rgba(255, 255, 255, 0.06);
 }
 
 *,

@@ -1,7 +1,8 @@
 import { browser } from "../shared/browser.js";
 
-export function createDialogController({ popupLayer, setLayerPosition, onCloseMenus }) {
+export function createDialogController({ popupLayer, setLayerPosition, onCloseMenus, getFocusRestorer }) {
   let activeDialog = null;
+  let restoreDialogFocus = null;
 
   function createDialogField(labelText, name, opts = {}) {
     const label = document.createElement("label");
@@ -40,14 +41,15 @@ export function createDialogController({ popupLayer, setLayerPosition, onCloseMe
     return button;
   }
 
-  function mountDialog(dialog) {
+  function mountDialog(dialog, item) {
     hideDialog();
+    restoreDialogFocus = getFocusRestorer(item);
     onCloseMenus();
     dialog.addEventListener("keydown", (event) => {
       event.stopPropagation();
       if (event.key === "Escape") {
         event.preventDefault();
-        hideDialog();
+        hideDialog(true);
       }
     });
     dialog.addEventListener("keyup", (event) => {
@@ -58,17 +60,29 @@ export function createDialogController({ popupLayer, setLayerPosition, onCloseMe
     });
     activeDialog = dialog;
     popupLayer.append(activeDialog);
+    reposition();
+  }
+
+  function reposition() {
+    if (!activeDialog) {
+      return;
+    }
     const rect = activeDialog.getBoundingClientRect();
     setLayerPosition(
       activeDialog,
-      (document.documentElement.clientWidth - rect.width) / 2,
+      Math.max(12, (document.documentElement.clientWidth - rect.width) / 2),
       Math.max(12, (document.documentElement.clientHeight - rect.height) / 2)
     );
   }
 
-  function hideDialog() {
+  function hideDialog(restoreFocus = false) {
+    const restore = restoreDialogFocus;
     activeDialog?.remove();
     activeDialog = null;
+    restoreDialogFocus = null;
+    if (restoreFocus) {
+      restore?.();
+    }
   }
 
   function showDialogError(message) {
@@ -96,9 +110,10 @@ export function createDialogController({ popupLayer, setLayerPosition, onCloseMe
     const titleField = createDialogField("Name", "title");
     const actions = document.createElement("div");
     actions.className = "hoverbar-edit-actions";
+    const saveBtn = createDialogButton("Save", "submit", { primary: true });
     actions.append(
       createDialogButton("Cancel", "button", { action: "cancel" }),
-      createDialogButton("Save", "submit", { primary: true })
+      saveBtn
     );
 
     form.append(titleField);
@@ -114,12 +129,17 @@ export function createDialogController({ popupLayer, setLayerPosition, onCloseMe
 
     form.addEventListener("click", (event) => {
       if (event.target?.dataset?.action === "cancel") {
-        hideDialog();
+        hideDialog(true);
       }
     });
 
+    let submitting = false;
     form.addEventListener("submit", (event) => {
       event.preventDefault();
+      if (submitting) {
+        return;
+      }
+
       const payload = {
         id: item.id,
         title: form.elements.title.value
@@ -134,6 +154,8 @@ export function createDialogController({ popupLayer, setLayerPosition, onCloseMe
         payload.url = url;
       }
 
+      submitting = true;
+      saveBtn.disabled = true;
       browser.runtime
         .sendMessage({
           type: "hoverbar:update-bookmark",
@@ -141,6 +163,8 @@ export function createDialogController({ popupLayer, setLayerPosition, onCloseMe
         })
         .then((response) => {
           if (!response?.ok) {
+            submitting = false;
+            saveBtn.disabled = false;
             showDialogError("Could not save changes.");
             return;
           }
@@ -148,12 +172,14 @@ export function createDialogController({ popupLayer, setLayerPosition, onCloseMe
           onCloseMenus();
         })
         .catch((error) => {
+          submitting = false;
+          saveBtn.disabled = false;
           console.warn("Hoverbar bookmark update failed", error);
           showDialogError("Could not save changes.");
         });
     });
 
-    mountDialog(form);
+    mountDialog(form, item);
     form.elements.title.focus();
     form.elements.title.select();
   }
@@ -172,27 +198,35 @@ export function createDialogController({ popupLayer, setLayerPosition, onCloseMe
     });
     const actions = document.createElement("div");
     actions.className = "hoverbar-edit-actions";
+    const createBtn = createDialogButton("Create", "submit", { primary: true });
     actions.append(
       createDialogButton("Cancel", "button", { action: "cancel" }),
-      createDialogButton("Create", "submit", { primary: true })
+      createBtn
     );
 
     form.append(titleField, actions);
 
     form.addEventListener("click", (event) => {
       if (event.target?.dataset?.action === "cancel") {
-        hideDialog();
+        hideDialog(true);
       }
     });
 
+    let submitting = false;
     form.addEventListener("submit", (event) => {
       event.preventDefault();
+      if (submitting) {
+        return;
+      }
+
       const title = form.elements.title.value.trim();
       if (!title) {
         form.elements.title.focus();
         return;
       }
 
+      submitting = true;
+      createBtn.disabled = true;
       browser.runtime
         .sendMessage({
           type: "hoverbar:create-folder",
@@ -200,12 +234,16 @@ export function createDialogController({ popupLayer, setLayerPosition, onCloseMe
         })
         .then((response) => {
           if (!response?.ok) {
+            submitting = false;
+            createBtn.disabled = false;
             showDialogError("Could not create folder.");
             return;
           }
           hideDialog();
         })
         .catch((error) => {
+          submitting = false;
+          createBtn.disabled = false;
           console.warn("Hoverbar folder create failed", error);
           showDialogError("Could not create folder.");
         });
@@ -240,12 +278,19 @@ export function createDialogController({ popupLayer, setLayerPosition, onCloseMe
 
     form.addEventListener("click", (event) => {
       if (event.target?.dataset?.action === "cancel") {
-        hideDialog();
+        hideDialog(true);
       }
     });
 
+    let submitting = false;
     form.addEventListener("submit", (event) => {
       event.preventDefault();
+      if (submitting) {
+        return;
+      }
+
+      submitting = true;
+      deleteBtn.disabled = true;
       browser.runtime
         .sendMessage({
           type: "hoverbar:remove-bookmark",
@@ -254,17 +299,25 @@ export function createDialogController({ popupLayer, setLayerPosition, onCloseMe
             type: item.type
           }
         })
-        .then(() => {
+        .then((response) => {
+          if (!response?.ok) {
+            submitting = false;
+            deleteBtn.disabled = false;
+            showDialogError("Could not delete item.");
+            return;
+          }
           hideDialog();
           onCloseMenus();
         })
         .catch((error) => {
+          submitting = false;
+          deleteBtn.disabled = false;
           console.warn("Hoverbar bookmark delete failed", error);
           showDialogError("Could not delete item.");
         });
     });
 
-    mountDialog(form);
+    mountDialog(form, item);
     deleteBtn.focus();
   }
 
@@ -272,6 +325,7 @@ export function createDialogController({ popupLayer, setLayerPosition, onCloseMe
     getActiveDialog() {
       return activeDialog;
     },
+    reposition,
     hideDialog,
     showEditDialog,
     showCreateFolderDialog,

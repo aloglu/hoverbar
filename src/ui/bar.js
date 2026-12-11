@@ -11,7 +11,10 @@ import {
   findPathById,
   isPlainPrimaryClick,
   normalizeWheelDelta,
-  pointInRect
+  pointInRect,
+  positionSubmenu,
+  rectsOverlap,
+  restoreFolderPath
 } from "./geometry.js";
 import { buildIcon, buildLabel } from "./icons.js";
 
@@ -41,7 +44,9 @@ export function createHoverbarUI(options) {
   let layoutScale = 1;
   let lastDevicePixelRatio = window.devicePixelRatio || 1;
   let zoomSyncFrame = null;
+  let menuScrollFrame = null;
   const menuScrollTops = new Map();
+  const menuSizes = new WeakMap();
 
   function setHostVar(name, value) {
     if (value) {
@@ -78,10 +83,7 @@ export function createHoverbarUI(options) {
       );
     }
 
-    const colorScheme =
-      theme?.mode ||
-      (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-    host.style.setProperty("color-scheme", colorScheme);
+    host.style.setProperty("color-scheme", theme?.mode || "light dark");
   }
 
   function setZoom(zoom) {
@@ -142,7 +144,13 @@ export function createHoverbarUI(options) {
   }
 
   function setOpenMenuPath(nextPath) {
-    const normalized = nextPath ?? [];
+    const items = state?.items;
+    const normalized = items
+      ? (nextPath ?? []).filter((pathKey) => {
+          const node = findItemByPath(items, pathKey);
+          return node?.type === "folder" && node.children.length > 0;
+        })
+      : [];
     if (
       normalized.length === openMenuPath.length &&
       normalized.every((value, index) => value === openMenuPath[index])
@@ -156,7 +164,7 @@ export function createHoverbarUI(options) {
 
   function syncOpenMenuState() {
     shell.classList.toggle("menus-open", openMenuPath.length > 0);
-    for (const button of root.querySelectorAll("[data-path-key]")) {
+    for (const button of root.querySelectorAll(".hoverbar-folder[data-path-key]")) {
       button.setAttribute("aria-expanded", String(openMenuPath.includes(button.dataset.pathKey)));
     }
     onMenuPathChange?.(openMenuPath);
@@ -204,6 +212,92 @@ export function createHoverbarUI(options) {
   function setMenu(pathKey) {
     cancelClose();
     setOpenMenuPath(buildPathChain(pathKey));
+  }
+
+  function openMenuWithKeyboard(pathKey, last = false) {
+    setMenu(pathKey);
+    const menu = popupLayer.querySelector(`.hoverbar-menu[data-path-key="${pathKey}"]`);
+    const items = menu?.querySelectorAll("[role=menuitem]");
+    items?.[last ? items.length - 1 : 0]?.focus();
+  }
+
+  function closeMenuToTrigger(pathKey) {
+    cancelClose();
+    setOpenMenuPath(buildPathChain(pathKey).slice(0, -1));
+    anchorMap.get(pathKey)?.focus();
+  }
+
+  function bindFolderActivation(button, pathKey, parentPath = null) {
+    button.addEventListener("mouseenter", () => {
+      if (opensFoldersOnHover()) {
+        setMenu(pathKey);
+      }
+    });
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.detail === 0) {
+        openMenuWithKeyboard(pathKey);
+      } else {
+        toggleMenu(pathKey, parentPath);
+      }
+    });
+
+    if (parentPath === null) {
+      button.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          event.stopPropagation();
+          openMenuWithKeyboard(pathKey, event.key === "ArrowUp");
+        }
+      });
+    }
+  }
+
+  function handleMenuKey(event, menu) {
+    const pathKey = menu.dataset.pathKey;
+    const items = [...menu.querySelectorAll("[role=menuitem]")];
+    const index = items.indexOf(event.target);
+    let target;
+
+    switch (event.key) {
+      case "ArrowDown":
+        target = items[(index + 1) % items.length];
+        break;
+      case "ArrowUp":
+        target = items[(index - 1 + items.length) % items.length];
+        break;
+      case "Home":
+        target = items[0];
+        break;
+      case "End":
+        target = items.at(-1);
+        break;
+      case "ArrowRight":
+        if (event.target.dataset.pathKey) {
+          openMenuWithKeyboard(event.target.dataset.pathKey);
+        }
+        break;
+      case "ArrowLeft":
+        if (!pathKey.includes(".")) {
+          return;
+        }
+        closeMenuToTrigger(pathKey);
+        break;
+      case "Escape":
+        closeMenuToTrigger(pathKey);
+        break;
+      case "Tab":
+        // Let the browser move from the top-level trigger in the normal tab order.
+        closeMenuToTrigger(openMenuPath[0]);
+        return;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    target?.focus();
   }
 
   function cancelClose() {
@@ -290,7 +384,23 @@ export function createHoverbarUI(options) {
   const dialogs = createDialogController({
     popupLayer,
     setLayerPosition,
-    onCloseMenus: () => setOpenMenuPath([])
+    onCloseMenus: () => setOpenMenuPath([]),
+    getFocusRestorer(item) {
+      const active = root.activeElement;
+      const bookmarkId = item?.id ?? active?.dataset.bookmarkId;
+      return () => {
+        if (!bookmarkId) {
+          active?.focus();
+          return;
+        }
+
+        const path = findPathById(bookmarkId, state?.items);
+        if (path !== null) {
+          setOpenMenuPath(buildPathChain(path).slice(0, -1));
+          root.querySelector(`[data-bookmark-id="${CSS.escape(bookmarkId)}"]`)?.focus();
+        }
+      };
+    }
   });
 
   const contextMenuController = createContextMenuController({
@@ -350,7 +460,11 @@ export function createHoverbarUI(options) {
     shell.classList.toggle("spacing-compact", state.settings.spacingPreset === "compact");
     shell.classList.toggle("spacing-comfortable", state.settings.spacingPreset === "comfortable");
     shell.classList.toggle("menus-open", openMenuPath.length > 0);
+    const focusedTopLevelId = root.activeElement?.closest(".hoverbar-items [data-bookmark-id]")?.dataset.bookmarkId;
     itemsContainer.replaceChildren(...state.items.map((item, index) => renderItem(item, `${index}`)));
+    if (focusedTopLevelId) {
+      itemsContainer.querySelector(`[data-bookmark-id="${CSS.escape(focusedTopLevelId)}"]`)?.focus({ preventScroll: true });
+    }
     renderPopups();
   }
 
@@ -378,29 +492,21 @@ export function createHoverbarUI(options) {
     button.title = item.title;
     button.append(buildIcon(item, state), buildLabel(item.title));
     anchorMap.set(pathKey, button);
-    button.addEventListener("mouseenter", () => {
-      if (opensFoldersOnHover()) {
-        setMenu(pathKey);
-      }
-    });
-    button.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      toggleMenu(pathKey);
-    });
+    bindFolderActivation(button, pathKey);
     bindItemInteractions(button, item);
 
     wrapper.append(button);
     return wrapper;
   }
 
-  function createMenu(children, parentPath) {
+  function createMenu(folder, parentPath) {
     const menu = document.createElement("div");
     menu.className = "hoverbar-menu";
     menu.setAttribute("role", "menu");
     menu.dataset.pathKey = parentPath;
+    menu.dataset.folderId = folder.id;
 
-    children.forEach((child, index) => {
+    folder.children.forEach((child, index) => {
       const pathKey = `${parentPath}.${index}`;
       const row = document.createElement("div");
       row.className = "hoverbar-menu-row";
@@ -421,16 +527,7 @@ export function createHoverbarUI(options) {
         button.title = child.title;
         button.append(buildIcon(child, state), buildLabel(child.title, true));
         anchorMap.set(pathKey, button);
-        button.addEventListener("mouseenter", () => {
-          if (opensFoldersOnHover()) {
-            setMenu(pathKey);
-          }
-        });
-        button.addEventListener("click", (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          toggleMenu(pathKey, parentPath);
-        });
+        bindFolderActivation(button, pathKey, parentPath);
         bindItemInteractions(button, child);
         row.append(button);
       }
@@ -446,13 +543,14 @@ export function createHoverbarUI(options) {
       return;
     }
 
-    for (const menu of popupLayer.querySelectorAll(".hoverbar-menu")) {
-      if (menu.dataset.pathKey) {
-        menuScrollTops.set(menu.dataset.pathKey, menu.scrollTop);
-      }
-    }
+    contextMenuController.reposition();
+    dialogs.reposition();
 
-    popupLayer.replaceChildren();
+    const focused = root.activeElement?.closest(".hoverbar-menu [role=menuitem]");
+    for (const menu of popupLayer.querySelectorAll(".hoverbar-menu")) {
+      menuScrollTops.set(menu.dataset.folderId, menu.scrollTop);
+      menu.remove();
+    }
 
     for (const pathKey of openMenuPath) {
       const node = findItemByPath(state.items, pathKey);
@@ -462,15 +560,42 @@ export function createHoverbarUI(options) {
         continue;
       }
 
-      const menu = createMenu(node.children, pathKey);
+      const menu = createMenu(node, pathKey);
+      menu.style.visibility = "hidden";
+      menu.style.left = "0px";
+      menu.style.top = "0px";
+      popupLayer.append(menu);
+      menuSizes.set(menu, menu.getBoundingClientRect());
       positionMenu(menu, anchor, pathKey);
+      menu.style.visibility = "visible";
+      menu.scrollTop = menuScrollTops.get(menu.dataset.folderId) || 0;
       bindMenuInteractions(menu);
+      if (focused && menu.dataset.folderId === focused.closest(".hoverbar-menu").dataset.folderId) {
+        [...menu.querySelectorAll("[role=menuitem]")]
+          .find((item) => item.dataset.bookmarkId === focused.dataset.bookmarkId)?.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  function scheduleMenuLayout() {
+    if (menuScrollFrame !== null || !openMenuPath.length) {
+      return;
     }
 
-    const activeDialog = dialogs.getActiveDialog();
-    if (activeDialog) {
-      popupLayer.append(activeDialog);
-    }
+    menuScrollFrame = window.requestAnimationFrame(() => {
+      menuScrollFrame = null;
+      // Reposition parents first because submenus measure their parent panel.
+      for (const menu of popupLayer.querySelectorAll(".hoverbar-menu")) {
+        const pathKey = menu.dataset.pathKey;
+        const anchor = anchorMap.get(pathKey);
+        const scroller = anchor?.closest(".hoverbar-menu") ?? scrollContainer;
+        if (!anchor || !rectsOverlap(anchor.getBoundingClientRect(), scroller.getBoundingClientRect())) {
+          setOpenMenuPath(openMenuPath.slice(0, openMenuPath.indexOf(pathKey)));
+          return;
+        }
+        positionMenu(menu, anchor, pathKey);
+      }
+    });
   }
 
   function positionMenu(menu, anchor, pathKey) {
@@ -479,24 +604,32 @@ export function createHoverbarUI(options) {
     const viewportHeight = document.documentElement.clientHeight;
     const viewportPadding = 8;
     const nested = pathKey.includes(".");
-    const gap = nested ? 2 : 8;
+    const gap = 8;
     // The shell stays in place while the overlay panel slides into view.
     const edgeRect = mode === "overlay" && !nested ? shell.getBoundingClientRect() : rect;
 
-    menu.style.visibility = "hidden";
-    menu.style.left = "0px";
-    menu.style.top = "0px";
-    menu.dataset.pathKey = pathKey;
-    popupLayer.append(menu);
+    const menuRect = menuSizes.get(menu);
+    if (nested) {
+      const parentRect = anchor.closest(".hoverbar-menu").getBoundingClientRect();
+      const { left, top, width, maxHeight } = positionSubmenu(
+        parentRect,
+        rect.top,
+        menuRect,
+        { width: viewportWidth, height: viewportHeight },
+        { gap, padding: viewportPadding, scale: layoutScale }
+      );
+      menu.style.minWidth = "0px";
+      menu.style.width = `${width / layoutScale}px`;
+      displayMenu(menu, left, top, maxHeight);
+      return;
+    }
 
-    const menuRect = menu.getBoundingClientRect();
     const position = currentBarPosition();
     const spaceBelow = viewportHeight - edgeRect.bottom - viewportPadding;
     const spaceAbove = edgeRect.top - viewportPadding;
     const viewportMaxHeight = Math.max(80, viewportHeight - viewportPadding * 2);
-    const opensSideways = nested || position === "left" || position === "right";
+    const opensSideways = position === "left" || position === "right";
     const opensUp =
-      !nested &&
       (position === "bottom" || (position === "top" && menuRect.height > spaceBelow && spaceAbove > spaceBelow));
     const availableHeight = opensSideways
       ? viewportMaxHeight
@@ -506,7 +639,7 @@ export function createHoverbarUI(options) {
     let left;
     let top;
 
-    if (nested || position === "left") {
+    if (position === "left") {
       left = edgeRect.right + gap;
       top = rect.top;
     } else if (position === "right") {
@@ -522,13 +655,13 @@ export function createHoverbarUI(options) {
 
     if (left + menuRect.width > viewportWidth - viewportPadding) {
       left =
-        nested || position === "left"
+        position === "left"
           ? edgeRect.left - menuRect.width - gap
           : viewportWidth - menuRect.width - viewportPadding;
     }
 
     if (left < viewportPadding) {
-      if ((nested || position === "right") && edgeRect.right + gap + menuRect.width <= viewportWidth - viewportPadding) {
+      if (position === "right" && edgeRect.right + gap + menuRect.width <= viewportWidth - viewportPadding) {
         left = edgeRect.right + gap;
       }
     }
@@ -539,10 +672,12 @@ export function createHoverbarUI(options) {
 
     top = Math.max(viewportPadding, Math.min(top, viewportHeight - menuHeight - viewportPadding));
 
+    displayMenu(menu, left, top, maxHeight);
+  }
+
+  function displayMenu(menu, left, top, maxHeight) {
     setLayerPosition(menu, left, top);
     menu.style.maxHeight = `${maxHeight / layoutScale}px`;
-    menu.style.visibility = "visible";
-    menu.scrollTop = menuScrollTops.get(pathKey) || 0;
   }
 
   function bindMenuInteractions(menu) {
@@ -552,11 +687,11 @@ export function createHoverbarUI(options) {
 
     menu.dataset.bound = "true";
     menu.addEventListener("scroll", () => {
-      if (menu.dataset.pathKey) {
-        menuScrollTops.set(menu.dataset.pathKey, menu.scrollTop);
-      }
+      menuScrollTops.set(menu.dataset.folderId, menu.scrollTop);
+      scheduleMenuLayout();
     });
     menu.addEventListener("mouseenter", cancelClose);
+    menu.addEventListener("keydown", (event) => handleMenuKey(event, menu));
     menu.addEventListener("pointermove", (event) => {
       syncPathToPointerTarget(event.target);
     });
@@ -667,6 +802,17 @@ export function createHoverbarUI(options) {
 
   function bindItemInteractions(element, item) {
     dragDrop.bindDragEvents(element, item);
+    element.addEventListener("keydown", (event) => {
+      if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+        event.preventDefault();
+        event.stopPropagation();
+        const rect = element.getBoundingClientRect();
+        const findTrigger = () => element.isConnected
+          ? element
+          : root.querySelector(`[data-bookmark-id="${CSS.escape(item.id)}"]`);
+        contextMenuController.showContextMenu(item, rect.left, rect.bottom, findTrigger);
+      }
+    });
     element.addEventListener("contextmenu", (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -781,7 +927,13 @@ export function createHoverbarUI(options) {
       if (event.key === "Escape") {
         dialogs.hideDialog();
         contextMenuController.hideContextMenu();
-        closeMenus();
+        const pathKey = root.activeElement?.dataset.pathKey;
+        if (pathKey && openMenuPath.includes(pathKey)) {
+          event.preventDefault();
+          closeMenuToTrigger(pathKey);
+        } else {
+          closeMenus();
+        }
       }
     },
     { signal }
@@ -835,9 +987,11 @@ export function createHoverbarUI(options) {
 
   window.addEventListener("resize", scheduleResizeSync, { passive: true, signal });
   window.visualViewport?.addEventListener("resize", scheduleResizeSync, { passive: true, signal });
+  scrollContainer.addEventListener("scroll", scheduleMenuLayout, { passive: true, signal });
 
   return {
     setState(nextState) {
+      openMenuPath = restoreFolderPath(openMenuPath, state?.items, nextState.items);
       state = nextState;
       setThemeVars(state.theme, state.settings);
       if (typeof state.zoom === "number") {
@@ -880,6 +1034,7 @@ export function createHoverbarUI(options) {
     },
     destroy() {
       window.cancelAnimationFrame(zoomSyncFrame);
+      window.cancelAnimationFrame(menuScrollFrame);
       listenerController.abort();
     }
   };

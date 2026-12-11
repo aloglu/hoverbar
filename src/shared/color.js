@@ -64,6 +64,14 @@ export function isDark(color) {
   return luminance < 0.5;
 }
 
+function relativeLuminance({ r, g, b }) {
+  const [red, green, blue] = [r, g, b].map((value) => {
+    const channel = value / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
 export function withAlpha(color, alpha) {
   const rgb = parseColor(color);
   if (!rgb) {
@@ -71,6 +79,17 @@ export function withAlpha(color, alpha) {
   }
 
   return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`;
+}
+
+export function getBrowserColorScheme(theme, background) {
+  const scheme = theme?.properties?.color_scheme || theme?.properties?.content_color_scheme;
+  if (scheme === "light" || scheme === "dark") {
+    return scheme;
+  }
+  if (scheme === "system" || !background) {
+    return null;
+  }
+  return isDark(background) ? "dark" : "light";
 }
 
 export function buildThemeFromBrowserTheme(theme) {
@@ -85,17 +104,12 @@ export function buildThemeFromBrowserTheme(theme) {
   const shadow = background
     ? (isDark(background) ? "rgba(0, 0, 0, 0.45)" : "rgba(15, 23, 42, 0.18)")
     : null;
-  const mode =
-    theme?.properties?.color_scheme ||
-    theme?.properties?.content_color_scheme ||
-    (background ? (isDark(background) ? "dark" : "light") : null);
-
   return {
     background,
     foreground,
     border,
     shadow,
-    mode
+    mode: getBrowserColorScheme(theme, background)
   };
 }
 
@@ -122,24 +136,41 @@ export function resolveEffectiveTheme(browserTheme, settings) {
     };
   }
 
-  if (mode === "custom") {
-    const background = normalizeHexColor(settings?.customBgColor) || "#1e1e2e";
-    const foreground = normalizeHexColor(settings?.customFgColor) || (isDark(background) ? "#f5f5f7" : "#17152a");
-    const dark = isDark(background);
-    return {
-      background,
-      foreground,
-      border: withAlpha(foreground, 0.18),
-      shadow: dark ? "rgba(0, 0, 0, 0.45)" : "rgba(15, 23, 42, 0.18)",
-      mode: dark ? "dark" : "light"
-    };
-  }
-
-  return browserTheme || {
+  const autoTheme = browserTheme || {
     background: null,
     foreground: null,
     border: null,
     shadow: null,
     mode: null
   };
+
+  if (mode === "custom") {
+    const background = normalizeHexColor(settings?.customBgColor);
+    const customForeground = normalizeHexColor(settings?.customFgColor);
+
+    if (background) {
+      const luminance = relativeLuminance(parseColor(background));
+      const whiteContrast = 1.05 / (luminance + 0.05);
+      const blackContrast = (luminance + 0.05) / 0.05;
+      const dark = whiteContrast > blackContrast;
+      const foreground = customForeground || (dark ? "#ffffff" : "#000000");
+      return {
+        background,
+        foreground,
+        border: withAlpha(foreground, 0.18),
+        shadow: dark ? "rgba(0, 0, 0, 0.45)" : "rgba(15, 23, 42, 0.18)",
+        mode: dark ? "dark" : "light"
+      };
+    }
+
+    if (customForeground) {
+      return {
+        ...autoTheme,
+        foreground: customForeground,
+        border: withAlpha(customForeground, 0.18)
+      };
+    }
+  }
+
+  return autoTheme;
 }

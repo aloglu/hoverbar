@@ -121,9 +121,10 @@ export function bookmarkUrlExists(items, url) {
   return false;
 }
 
-export function destinationIndex(draggedItem, target, operation) {
+export function destinationIndex(draggedItem, target, operation, indexAfterRemoval) {
   let index = target.index + (operation === "after" ? 1 : 0);
   if (
+    indexAfterRemoval &&
     draggedItem.parentId === target.parentId &&
     Number.isInteger(draggedItem.index) &&
     draggedItem.index < target.index

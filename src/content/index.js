@@ -338,6 +338,11 @@ async function initHoverbar() {
 
   // Watch the edge without putting a hit target over the page.
   const passiveCapture = { capture: true, passive: true };
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Tab") {
+      clearHoverSuppression();
+    }
+  }, passiveCapture);
   document.addEventListener("pointerdown", clearHoverShowTimer, passiveCapture);
   document.addEventListener("pointercancel", clearHoverShowTimer, passiveCapture);
   document.addEventListener("pointerout", (event) => {

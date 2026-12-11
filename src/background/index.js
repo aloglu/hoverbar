@@ -8,8 +8,9 @@ import {
   resolveEffectiveTheme
 } from "../shared/color.js";
 import {
-  hasSettingsChange,
-  loadSyncedSettings
+  hasBarSettingsChange,
+  loadSyncedSettings,
+  saveSyncedSettings
 } from "../shared/settings.js";
 import {
   bookmarkUrlExists,
@@ -50,6 +51,10 @@ browser.runtime.onMessage.addListener((message, sender) => {
     }
     case "hoverbar:get-zoom":
       return loadZoom(sender.tab?.id).then((zoom) => ({ zoom }));
+    case "hoverbar:get-settings":
+      return loadSyncedSettings(browser);
+    case "hoverbar:save-settings":
+      return saveSyncedSettings(browser, message.payload ?? {});
     case "hoverbar:move-bookmark":
       return moveBookmark(message.payload);
     case "hoverbar:update-bookmark":
@@ -74,7 +79,7 @@ browser.runtime.onMessage.addListener((message, sender) => {
 });
 
 browser.storage.onChanged.addListener((changes, areaName) => {
-  if ((areaName !== "sync" && areaName !== "local") || !hasSettingsChange(changes)) {
+  if ((areaName !== "sync" && areaName !== "local") || !hasBarSettingsChange(changes)) {
     return;
   }
 
@@ -249,7 +254,7 @@ async function loadToolbar() {
 }
 
 async function loadTheme(windowId, settings) {
-  if (settings?.themeMode && settings.themeMode !== "auto") {
+  if (settings?.themeMode === "light" || settings?.themeMode === "dark") {
     return resolveEffectiveTheme(null, settings);
   }
 

@@ -1,34 +1,34 @@
 import { browser } from "../shared/browser.js";
-import { firstColor, isDark, normalizeHexColor } from "../shared/color.js";
-import {
-  hasSettingsChange,
-  loadSyncedSettings,
-  saveSyncedSettings,
-  SYNC_SETTINGS_DEFAULTS
-} from "../shared/settings.js";
+import { firstColor, getBrowserColorScheme, isDark, normalizeHexColor } from "../shared/color.js";
+import { hasSettingsChange } from "../shared/settings.js";
 
 if (!document.documentElement.dataset.view) {
   document.documentElement.dataset.view = "popup";
 }
 
 let saveTimer = null;
-let pendingSave = false;
+let pendingChanges = {};
+let browserTheme = null;
+const darkPreference = window.matchMedia("(prefers-color-scheme: dark)");
 
-function scheduleSave() {
-  pendingSave = true;
-  window.clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => {
-    saveTimer = null;
-    pendingSave = false;
-    save();
-  }, 150);
+function loadSettings() {
+  return browser.runtime.sendMessage({ type: "hoverbar:get-settings" });
 }
 
-function flushSave() {
+function scheduleSave(changes) {
+  Object.assign(pendingChanges, changes);
+  window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(flushSave, 150);
+}
+
+function flushSave(changes = {}) {
   window.clearTimeout(saveTimer);
   saveTimer = null;
-  pendingSave = false;
-  save();
+  const updates = { ...pendingChanges, ...changes };
+  pendingChanges = {};
+  browser.runtime.sendMessage({ type: "hoverbar:save-settings", payload: updates }).catch((error) => {
+    console.warn("Hoverbar options save failed", error);
+  });
 }
 
 const controls = {
@@ -47,39 +47,33 @@ const controls = {
   spacingPreset: document.getElementById("spacing-preset"),
   hoverDelayMs: document.getElementById("hover-delay-ms"),
   triggerSizePx: document.getElementById("trigger-size-px"),
+  settingsThemeMode: document.getElementById("settings-theme"),
   themeMode: document.getElementById("theme-mode"),
   customBgRow: document.getElementById("custom-bg-row"),
   customFgRow: document.getElementById("custom-fg-row"),
   customBgSwatch: document.getElementById("custom-bg-swatch"),
   customBgText: document.getElementById("custom-bg-text"),
+  customBgClear: document.getElementById("custom-bg-clear"),
   customFgSwatch: document.getElementById("custom-fg-swatch"),
   customFgText: document.getElementById("custom-fg-text"),
+  customFgClear: document.getElementById("custom-fg-clear"),
   barOpacity: document.getElementById("bar-opacity"),
   barOpacityValue: document.getElementById("bar-opacity-value"),
   barBlur: document.getElementById("bar-blur"),
   barBlurValue: document.getElementById("bar-blur-value")
 };
 
-init().catch((error) => {
-  console.error("Hoverbar options failed to load", error);
-});
-
-if (browser.theme?.onUpdated) {
-  browser.theme.onUpdated.addListener(() => {
-    applyTheme().catch((error) => {
-      console.warn("Hoverbar options theme update failed", error);
-    });
-  });
-}
+darkPreference.addEventListener("change", applyTheme);
+browser.theme?.onUpdated?.addListener(loadBrowserTheme);
 
 browser.storage.onChanged.addListener((changes, areaName) => {
   if ((areaName !== "sync" && areaName !== "local") || !hasSettingsChange(changes)) {
     return;
   }
 
-  loadSyncedSettings(browser)
+  loadSettings()
     .then((settings) => {
-      applySettingsToControls(settings);
+      applySettingsToControls({ ...settings, ...pendingChanges });
     })
     .catch((error) => {
       console.warn("Hoverbar options sync update failed", error);
@@ -87,33 +81,39 @@ browser.storage.onChanged.addListener((changes, areaName) => {
 });
 
 window.addEventListener("pagehide", () => {
-  if (pendingSave) {
+  if (saveTimer !== null) {
     flushSave();
   }
 });
 
-for (const el of [
-  controls.showNames,
-  controls.showFolderNames,
-  controls.showNewtabBar,
-  controls.folderIconMode,
-  controls.iconSizePreset,
-  controls.resizeFolderMenuIcons,
-  controls.bookmarkOpenBehavior,
-  controls.folderOpenMode,
-  controls.barPosition,
-  controls.spacingPreset,
-  controls.hoverDelayMs,
-  controls.triggerSizePx
+for (const key of [
+  "showNames",
+  "showFolderNames",
+  "showNewtabBar",
+  "folderIconMode",
+  "iconSizePreset",
+  "resizeFolderMenuIcons",
+  "bookmarkOpenBehavior",
+  "folderOpenMode",
+  "barPosition",
+  "spacingPreset",
+  "hoverDelayMs",
+  "triggerSizePx"
 ]) {
-  el.addEventListener("change", () => {
-    save();
+  const control = controls[key];
+  control.addEventListener("change", () => {
+    flushSave({ [key]: control.type === "checkbox" ? control.checked : control.value });
   });
 }
 
+controls.settingsThemeMode.addEventListener("change", () => {
+  applyTheme();
+  flushSave({ settingsThemeMode: controls.settingsThemeMode.value });
+});
+
 controls.themeMode.addEventListener("change", () => {
   updateCustomColorVisibility();
-  save();
+  flushSave({ themeMode: controls.themeMode.value });
 });
 
 function setSwatchColor(swatch, color) {
@@ -130,94 +130,61 @@ function isFullHexInput(value) {
   return /^#?[0-9a-f]{6}$/i.test(value.trim());
 }
 
-// Folder hex input + clear
-controls.folderColorText.addEventListener("input", () => {
-  if (!controls.folderColorText.value.trim()) {
-    setSwatchColor(controls.folderColorSwatch, "");
-    controls.folderColorClear.hidden = true;
-    flushSave();
-    return;
+function applyColorControl(input, swatch, reset, color) {
+  const editing = document.activeElement === input && input.value !== input.defaultValue;
+  input.defaultValue = color.toUpperCase();
+  if (!editing) {
+    input.value = color.toUpperCase();
+  }
+  setSwatchColor(swatch, color);
+  reset.hidden = !color;
+}
+
+function bindColorControl(key, input, swatch, reset) {
+  function saveColor(color) {
+    input.defaultValue = color.toUpperCase();
+    input.value = input.defaultValue;
+    applyColorControl(input, swatch, reset, color);
+    flushSave({ [key]: color });
   }
 
-  if (!isFullHexInput(controls.folderColorText.value)) {
-    return;
-  }
+  input.addEventListener("input", () => {
+    if (!input.value.trim() || isFullHexInput(input.value)) {
+      saveColor(normalizeHexColor(input.value));
+    }
+  });
 
-  const normalized = normalizeHexColor(controls.folderColorText.value);
-  controls.folderColorText.value = normalized.toUpperCase();
-  setSwatchColor(controls.folderColorSwatch, normalized);
-  controls.folderColorClear.hidden = false;
-  flushSave();
-});
+  input.addEventListener("change", () => {
+    saveColor(normalizeHexColor(input.value));
+  });
 
-controls.folderColorText.addEventListener("change", () => {
-  const normalized = normalizeHexColor(controls.folderColorText.value);
-  controls.folderColorText.value = normalized ? normalized.toUpperCase() : "";
-  setSwatchColor(controls.folderColorSwatch, normalized);
-  controls.folderColorClear.hidden = !normalized;
-  flushSave();
-});
+  reset.addEventListener("click", () => {
+    saveColor("");
+    input.focus();
+  });
+}
 
-controls.folderColorClear.addEventListener("click", () => {
-  controls.folderColorText.value = "";
-  setSwatchColor(controls.folderColorSwatch, "");
-  controls.folderColorClear.hidden = true;
-  flushSave();
-});
-
-// Custom background hex input
-controls.customBgText.addEventListener("input", () => {
-  if (!isFullHexInput(controls.customBgText.value)) {
-    return;
-  }
-  const normalized = normalizeHexColor(controls.customBgText.value);
-  controls.customBgText.value = normalized.toUpperCase();
-  setSwatchColor(controls.customBgSwatch, normalized);
-  flushSave();
-});
-
-controls.customBgText.addEventListener("change", () => {
-  const normalized = normalizeHexColor(controls.customBgText.value) || SYNC_SETTINGS_DEFAULTS.customBgColor;
-  controls.customBgText.value = normalized.toUpperCase();
-  setSwatchColor(controls.customBgSwatch, normalized);
-  flushSave();
-});
-
-// Custom text hex input
-controls.customFgText.addEventListener("input", () => {
-  if (!isFullHexInput(controls.customFgText.value)) {
-    return;
-  }
-  const normalized = normalizeHexColor(controls.customFgText.value);
-  controls.customFgText.value = normalized.toUpperCase();
-  setSwatchColor(controls.customFgSwatch, normalized);
-  flushSave();
-});
-
-controls.customFgText.addEventListener("change", () => {
-  const normalized = normalizeHexColor(controls.customFgText.value) || SYNC_SETTINGS_DEFAULTS.customFgColor;
-  controls.customFgText.value = normalized.toUpperCase();
-  setSwatchColor(controls.customFgSwatch, normalized);
-  flushSave();
-});
+bindColorControl("folderColor", controls.folderColorText, controls.folderColorSwatch, controls.folderColorClear);
+bindColorControl("customBgColor", controls.customBgText, controls.customBgSwatch, controls.customBgClear);
+bindColorControl("customFgColor", controls.customFgText, controls.customFgSwatch, controls.customFgClear);
 
 // Opacity & Blur sliders
 controls.barOpacity.addEventListener("input", () => {
   controls.barOpacityValue.textContent = `${controls.barOpacity.value}%`;
-  scheduleSave();
+  scheduleSave({ barOpacity: Number(controls.barOpacity.value) });
 });
 
 controls.barOpacity.addEventListener("change", () => {
-  flushSave();
+  flushSave({ barOpacity: Number(controls.barOpacity.value) });
 });
 
 controls.barBlur.addEventListener("input", () => {
   controls.barBlurValue.textContent = `${controls.barBlur.value}px`;
-  scheduleSave();
+  scheduleSave({ barBlur: Number(controls.barBlur.value) });
 });
 
 controls.barBlur.addEventListener("change", () => {
-  flushSave();
+  flushSave({ barBlur: Number(controls.barBlur.value) });
 });
 
 function updateCustomColorVisibility() {
@@ -231,11 +198,7 @@ function applySettingsToControls(settings) {
   controls.showFolderNames.checked = settings.showFolderNames;
   controls.showNewtabBar.checked = settings.showNewtabBar;
 
-  if (document.activeElement !== controls.folderColorText) {
-    controls.folderColorText.value = settings.folderColor ? settings.folderColor.toUpperCase() : "";
-  }
-  setSwatchColor(controls.folderColorSwatch, settings.folderColor);
-  controls.folderColorClear.hidden = !settings.folderColor;
+  applyColorControl(controls.folderColorText, controls.folderColorSwatch, controls.folderColorClear, settings.folderColor);
 
   controls.folderIconMode.value = settings.folderIconMode;
   controls.iconSizePreset.value = settings.iconSizePreset;
@@ -247,16 +210,12 @@ function applySettingsToControls(settings) {
   controls.hoverDelayMs.value = String(settings.hoverDelayMs);
   controls.triggerSizePx.value = String(settings.triggerSizePx);
 
+  controls.settingsThemeMode.value = settings.settingsThemeMode;
   controls.themeMode.value = settings.themeMode;
-  if (document.activeElement !== controls.customBgText) {
-    controls.customBgText.value = settings.customBgColor.toUpperCase();
-  }
-  setSwatchColor(controls.customBgSwatch, settings.customBgColor);
-  if (document.activeElement !== controls.customFgText) {
-    controls.customFgText.value = settings.customFgColor.toUpperCase();
-  }
-  setSwatchColor(controls.customFgSwatch, settings.customFgColor);
+  applyColorControl(controls.customBgText, controls.customBgSwatch, controls.customBgClear, settings.customBgColor);
+  applyColorControl(controls.customFgText, controls.customFgSwatch, controls.customFgClear, settings.customFgColor);
   updateCustomColorVisibility();
+  applyTheme();
 
   controls.barOpacity.value = String(settings.barOpacity);
   controls.barOpacityValue.textContent = `${settings.barOpacity}%`;
@@ -265,9 +224,10 @@ function applySettingsToControls(settings) {
 }
 
 async function init() {
+  applyTheme();
   const [settings] = await Promise.all([
-    loadSyncedSettings(browser),
-    applyTheme()
+    loadSettings(),
+    loadBrowserTheme()
   ]);
 
   applySettingsToControls(settings);
@@ -276,29 +236,6 @@ async function init() {
     window.requestAnimationFrame(() => {
       document.documentElement.dataset.ready = "true";
     });
-  });
-}
-
-async function save() {
-  await saveSyncedSettings(browser, {
-    showNames: controls.showNames.checked,
-    showFolderNames: controls.showFolderNames.checked,
-    showNewtabBar: controls.showNewtabBar.checked,
-    folderColor: normalizeHexColor(controls.folderColorText.value),
-    folderIconMode: controls.folderIconMode.value,
-    iconSizePreset: controls.iconSizePreset.value,
-    resizeFolderMenuIcons: controls.resizeFolderMenuIcons.checked,
-    bookmarkOpenBehavior: controls.bookmarkOpenBehavior.value,
-    folderOpenMode: controls.folderOpenMode.value,
-    barPosition: controls.barPosition.value,
-    spacingPreset: controls.spacingPreset.value,
-    hoverDelayMs: Number(controls.hoverDelayMs.value),
-    triggerSizePx: Number(controls.triggerSizePx.value),
-    themeMode: controls.themeMode.value,
-    customBgColor: normalizeHexColor(controls.customBgText.value) || SYNC_SETTINGS_DEFAULTS.customBgColor,
-    customFgColor: normalizeHexColor(controls.customFgText.value) || SYNC_SETTINGS_DEFAULTS.customFgColor,
-    barOpacity: Number(controls.barOpacity.value),
-    barBlur: Number(controls.barBlur.value)
   });
 }
 
@@ -324,33 +261,28 @@ function clearThemeVars(root) {
   }
 }
 
-async function applyTheme() {
-  if (!browser.theme?.getCurrent) {
-    return;
-  }
-
-  let theme;
+async function loadBrowserTheme() {
   try {
-    theme = await browser.theme.getCurrent();
+    browserTheme = await browser.theme?.getCurrent();
   } catch (error) {
     console.warn("Hoverbar options theme load failed", error);
-    return;
+    browserTheme = null;
   }
+  applyTheme();
+}
 
+function applyTheme() {
   const root = document.documentElement;
+  const mode = controls.settingsThemeMode.value;
+  const forcedScheme = mode === "light" || mode === "dark" ? mode : null;
+  const theme = forcedScheme ? null : browserTheme;
   const colors = theme?.colors ?? {};
   const background = firstColor(colors.popup, colors.toolbar, colors.frame);
   const foreground = firstColor(colors.popup_text, colors.toolbar_text, colors.tab_text);
-  const mode =
-    theme?.properties?.color_scheme ||
-    theme?.properties?.content_color_scheme ||
-    (background ? (isDark(background) ? "dark" : "light") : null);
-
-  if (mode) {
-    root.style.colorScheme = mode;
-  } else {
-    root.style.removeProperty("color-scheme");
-  }
+  const scheme = forcedScheme || getBrowserColorScheme(theme, background) ||
+    (darkPreference.matches ? "dark" : "light");
+  root.dataset.colorScheme = scheme;
+  root.style.colorScheme = scheme;
 
   if (!background || !foreground) {
     clearThemeVars(root);
@@ -387,3 +319,7 @@ async function applyTheme() {
   root.style.setProperty("--ui-thumb", dark ? foreground : "#ffffff");
   root.style.setProperty("--ui-hover", `color-mix(in srgb, ${foreground} 6%, transparent)`);
 }
+
+init().catch((error) => {
+  console.error("Hoverbar options failed to load", error);
+});
